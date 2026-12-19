@@ -8,7 +8,6 @@ import re
 import secrets
 import smtplib
 import ssl
-import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -22,6 +21,8 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+from . import rate_limit
 
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
@@ -41,8 +42,6 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,24}$")
 PIN_RE = re.compile(r"^[0-9]{6}$")
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 password_hasher = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
-login_attempts: dict[str, list[float]] = {}
-reset_attempts: dict[str, list[float]] = {}
 logger = logging.getLogger("whit_chess")
 
 
@@ -133,29 +132,49 @@ def set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-def rate_limit_key(request: Request, username: str) -> str:
-    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "")
-    address = forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
-    return f"{address}:{username.lower()}"
+async def check_login_rate(request: Request, username_key: str) -> None:
+    pool = request.app.state.pool
+    address = rate_limit.client_address(request)
+    # Address limits come first, so a blocked address cannot use up the player's own limit.
+    allowed = (
+        await rate_limit.consume(pool, rate_limit.LOGIN_ADDRESS, address)
+        and await rate_limit.consume(pool, rate_limit.LOGIN_PLAYER_ADDRESS, f"{address}:{username_key}")
+        and await rate_limit.consume(pool, rate_limit.LOGIN_PLAYER, username_key)
+    )
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many attempts. Wait a while and try again, or reset your PIN.")
 
 
-def check_login_rate(request: Request, username: str) -> str:
-    key = rate_limit_key(request, username)
-    cutoff = time.time() - 600
-    login_attempts[key] = [attempt for attempt in login_attempts.get(key, []) if attempt > cutoff]
-    if len(login_attempts[key]) >= 5:
-        raise HTTPException(status_code=429, detail="Too many attempts. Wait ten minutes and try again.")
-    return key
+async def clear_login_rate(request: Request, username_key: str) -> None:
+    pool = request.app.state.pool
+    address = rate_limit.client_address(request)
+    await rate_limit.clear(pool, rate_limit.LOGIN_PLAYER_ADDRESS, f"{address}:{username_key}")
+    await rate_limit.clear(pool, rate_limit.LOGIN_PLAYER, username_key)
 
 
-def check_reset_rate(request: Request, identity: str) -> bool:
-    key = rate_limit_key(request, f"reset:{identity}")
-    cutoff = time.time() - 900
-    reset_attempts[key] = [attempt for attempt in reset_attempts.get(key, []) if attempt > cutoff]
-    if len(reset_attempts[key]) >= 4:
-        return False
-    reset_attempts[key].append(time.time())
-    return True
+async def check_invite_code(request: Request, invite_code: str) -> None:
+    pool = request.app.state.pool
+    address = rate_limit.client_address(request)
+    allowed = (
+        await rate_limit.consume(pool, rate_limit.REGISTER_ADDRESS, address)
+        and await rate_limit.consume(pool, rate_limit.REGISTER_GLOBAL, "all")
+    )
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Too many sign-up attempts. Wait an hour and try again.")
+    if not secrets.compare_digest(invite_code.encode("utf-8"), REGISTRATION_CODE.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="That invitation code is not valid.")
+    # Only wrong codes count toward the limits.
+    await rate_limit.refund(pool, rate_limit.REGISTER_ADDRESS, address)
+    await rate_limit.refund(pool, rate_limit.REGISTER_GLOBAL, "all")
+
+
+async def check_reset_rate(request: Request, identity: str) -> bool:
+    pool = request.app.state.pool
+    address = rate_limit.client_address(request)
+    return (
+        await rate_limit.consume(pool, rate_limit.RESET_ADDRESS, f"{address}:{identity}")
+        and await rate_limit.consume(pool, rate_limit.RESET_PLAYER, identity)
+    )
 
 
 def email_is_configured() -> bool:
@@ -306,11 +325,12 @@ async def lifespan(app: FastAPI):
         """)
         await connection.execute("CREATE INDEX IF NOT EXISTS account_tokens_player_idx ON account_tokens (player_id, purpose)")
         await connection.execute("CREATE INDEX IF NOT EXISTS players_recovery_idx ON players (username_key, email_key)")
+        await rate_limit.create_table(connection)
     yield
     await app.state.pool.close()
 
 
-app = FastAPI(title="Whit the Chess API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Whit the Chess API", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -329,8 +349,7 @@ async def health(request: Request):
 @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
 async def register(payload: Registration, request: Request, response: Response):
     username, username_key = validate_credentials(payload.username, payload.pin)
-    if not secrets.compare_digest(payload.inviteCode, REGISTRATION_CODE):
-        raise HTTPException(status_code=403, detail="That invitation code is not valid.")
+    await check_invite_code(request, payload.inviteCode)
     player_id = uuid.uuid4()
     pin_hash = password_hasher.hash(payload.pin)
     try:
@@ -353,7 +372,7 @@ async def register(payload: Registration, request: Request, response: Response):
 @app.post("/auth/login")
 async def login(payload: Credentials, request: Request, response: Response):
     _, username_key = validate_credentials(payload.username, payload.pin)
-    key = check_login_rate(request, payload.username)
+    await check_login_rate(request, username_key)
     user = await request.app.state.pool.fetchrow(
         """SELECT id, username, pin_hash, display_name, email, email_key, email_verified_at, auth_version
            FROM players WHERE username_key = $1""",
@@ -366,9 +385,8 @@ async def login(payload: Credentials, request: Request, response: Response):
         except VerifyMismatchError:
             valid = False
     if not valid:
-        login_attempts.setdefault(key, []).append(time.time())
         raise HTTPException(status_code=401, detail="Username or PIN is incorrect.")
-    login_attempts.pop(key, None)
+    await clear_login_rate(request, username_key)
     await request.app.state.pool.execute("UPDATE players SET last_login_at = NOW() WHERE id = $1", user["id"])
     set_session_cookie(response, issue_token(str(user["id"]), user["username"], user["auth_version"]))
     return await player_bundle(request.app.state.pool, user)
@@ -406,7 +424,7 @@ async def verify_email(payload: TokenPayload, request: Request):
 async def request_pin_reset(payload: PinResetRequest, request: Request):
     username = payload.username.strip()
     email = payload.email.strip().lower()
-    allowed = check_reset_rate(request, f"{username.lower()}:{email}")
+    allowed = await check_reset_rate(request, f"{username.lower()}:{email}")
     if allowed and email_is_configured():
         user = await request.app.state.pool.fetchrow(
             """SELECT id, username, display_name, email, email_key
@@ -441,13 +459,14 @@ async def reset_pin(payload: PinReset, request: Request):
         updated = await connection.fetchrow(
             """UPDATE players SET pin_hash = $1, auth_version = auth_version + 1
                WHERE id = $2 AND email_key = $3 AND email_verified_at IS NOT NULL
-               RETURNING id""",
+               RETURNING id, username_key""",
             pin_hash, token["player_id"], token["email_key"],
         )
         if not updated:
             raise HTTPException(status_code=400, detail="That reset link is no longer valid.")
         await connection.execute("UPDATE account_tokens SET used_at = NOW() WHERE id = $1", token["id"])
         await connection.execute("DELETE FROM account_tokens WHERE player_id = $1 AND purpose = 'reset' AND id <> $2", token["player_id"], token["id"])
+    await clear_login_rate(request, updated["username_key"])
     return {"message": "PIN updated. Sign in with your new PIN."}
 
 
@@ -461,18 +480,21 @@ async def update_profile(payload: ProfileUpdate, request: Request, user: asyncpg
     display_name, email, email_key = clean_profile(payload.displayName, payload.email)
     email_changed = email_key != user["email_key"]
     verification_token = None
+    send_allowed = True
+    if email_changed and email_key and email_is_configured():
+        send_allowed = await rate_limit.consume(request.app.state.pool, rate_limit.VERIFY_PLAYER, str(user["id"]))
     async with request.app.state.pool.acquire() as connection, connection.transaction():
         updated_user = await connection.fetchrow(
             """UPDATE players
                SET display_name = $1,
                    email = $2,
-                   email_key = $3,
-                   email_verified_at = CASE WHEN email_key IS NOT DISTINCT FROM $3 THEN email_verified_at ELSE NULL END
+                   email_key = $3::varchar,
+                   email_verified_at = CASE WHEN email_key IS NOT DISTINCT FROM $3::varchar THEN email_verified_at ELSE NULL END
                WHERE id = $4
                RETURNING id, username, display_name, email, email_key, email_verified_at, auth_version""",
             display_name, email, email_key, user["id"],
         )
-        if email_changed and email_key:
+        if email_changed and email_key and send_allowed:
             verification_token = await create_account_token(connection, updated_user, "verify", 30)
     email_sent = False
     if verification_token and email_is_configured():
@@ -483,7 +505,12 @@ async def update_profile(payload: ProfileUpdate, request: Request, user: asyncpg
             logger.exception("Could not deliver verification email")
     bundle = await player_bundle(request.app.state.pool, updated_user)
     bundle["emailSent"] = email_sent
-    bundle["message"] = "Profile saved. Check your email to verify PIN recovery." if email_sent else "Profile saved."
+    if email_sent:
+        bundle["message"] = "Profile saved. Check your email to verify PIN recovery."
+    elif not send_allowed:
+        bundle["message"] = "Profile saved. Too many verification emails, so wait an hour and then resend it."
+    else:
+        bundle["message"] = "Profile saved."
     return bundle
 
 
@@ -495,8 +522,8 @@ async def send_verification(request: Request, user: asyncpg.Record = Depends(cur
         return {"message": "Your email is already verified."}
     if not email_is_configured():
         raise HTTPException(status_code=503, detail="Email delivery is not configured yet.")
-    if not check_reset_rate(request, f"verify:{user['id']}"):
-        raise HTTPException(status_code=429, detail="Too many verification emails. Wait fifteen minutes and try again.")
+    if not await rate_limit.consume(request.app.state.pool, rate_limit.VERIFY_PLAYER, str(user["id"])):
+        raise HTTPException(status_code=429, detail="Too many verification emails. Wait an hour and try again.")
     async with request.app.state.pool.acquire() as connection, connection.transaction():
         verification_token = await create_account_token(connection, user, "verify", 30)
     try:
