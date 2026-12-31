@@ -122,6 +122,25 @@ try {
   await square(61).click();
   await square(5).click();
   assert.equal(await xp(), startXP+50, "review does not award duplicate XP");
+  await page.locator('.nav-tab[data-view-target="play"]').click();
+  await page.locator("#difficultySelect").selectOption("pet");
+  await page.evaluate(() => { Math.random = () => 0; });
+  const play = async (from,to) => {
+    await page.locator('#playBoard [data-index="'+from+'"]').click();
+    await page.locator('#playBoard [data-index="'+to+'"]').click();
+    await page.waitForFunction(() => document.querySelector("#turnLabel").textContent === "Your turn", null, {timeout:5000});
+  };
+  await play(52,36);
+  await play(62,45);
+  await play(61,34);
+  await play(60,62);
+  assert.equal(await page.locator("#missionProgress").innerText(),"3 / 3");
+  const earned = await xp();
+  assert.equal(earned,startXP+84);
+  await page.locator("#undoButton").click();
+  assert.equal(await page.locator("#missionProgress").innerText(),"2 / 3");
+  await play(60,62);
+  assert.equal(await xp(),earned,"undo and replay cannot duplicate mission or move XP");
   assert.deepEqual(errors,[],"no browser runtime exceptions");
   console.log((channel || engine.name())+" mobile smoke test passed.");
 } finally {await browser?.close(); }

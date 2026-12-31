@@ -565,6 +565,8 @@ let matchGeneration = 0;
 let moveStory = [];
 let gameXP = 0;
 let winAwarded = false;
+let missionAwarded = false;
+const creditedMoves = new Set();
 const missions = { center: false, develop: false, castle: false };
 
 function renderPlay() {
@@ -606,7 +608,12 @@ function makePlayerMove(move) {
   if (moved.promotion) whitReact("promotion");
   sound(captured ? "capture" : "move");
   moveStory.push({ side: "You", text: prettyMove(moved) });
-  gameXP += 1; if (gameXP <= 20) awardXP(1, "Legal move");
+  const creditKey = playGame.history.length + ":" + moveCode(moved);
+  if (gameXP < 20 && !creditedMoves.has(creditKey)) {
+    creditedMoves.add(creditKey);
+    gameXP += 1;
+    awardXP(1, "Legal move");
+  }
   trackMission(moved); playSelected = null; playLegal = []; playHint = [];
   const status = playGame.status();
   if (status.over) { finishGame(status); renderPlay(); return; }
@@ -672,7 +679,7 @@ function updateMissions() {
     const item = $(`[data-mission="${key}"]`); item.classList.toggle("done", value); item.querySelector("span").textContent = value ? "✓" : "○"; if (value) done += 1;
   });
   $("#missionProgress").textContent = `${done} / 3`;
-  if (done === 3 && !missions.awarded) { missions.awarded = true; awardXP(30, "Opening mission complete"); celebrate(); }
+  if (done === 3 && !missionAwarded) { missionAwarded = true; awardXP(30, "Opening mission complete"); celebrate(); }
 }
 
 function renderMoveLog() {
@@ -685,7 +692,7 @@ function renderMoveLog() {
 function finishGame(status) {
   if (status.type === "checkmate" && status.winner === "w") { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
   else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Whit found checkmate. Review the last few moves, then try again—you get stronger every game."); }
-  else setCoach("🤝", "Draw", "Neither side can force a win from this position. A draw can be a smart result!");
+  else setCoach("🤝", "Draw", status.reason || "Stalemate! The side to move has no legal move and is not in check.");
 }
 
 $("#hintButton").addEventListener("click", () => {
@@ -698,7 +705,12 @@ $("#hintButton").addEventListener("click", () => {
 
 $("#undoButton").addEventListener("click", () => {
   if (botThinking) return;
-  if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone); playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
+  if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
+    Object.assign(missions, { center: false, develop: false, castle: false });
+    for (const { lastMove } of [...playGame.history, playGame]) {
+      if (lastMove && colorOf(lastMove.piece) === "w") trackMission(lastMove);
+    }
+    playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
 });
 
 $("#newGameButton").addEventListener("click", newGame);
@@ -709,6 +721,8 @@ $("#difficultySelect").addEventListener("change", event => { preferences.difficu
 
 function newGame() {
   winAwarded = false;
+  missionAwarded = false;
+  creditedMoves.clear();
   document.dispatchEvent(new Event("whit:cancel"));
   matchGeneration += 1;
   clearTimeout(botTimer);

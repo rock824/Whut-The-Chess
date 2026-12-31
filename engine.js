@@ -89,7 +89,8 @@ export class ChessGame {
 
   undo() {
     if (!this.history.length) return false;
-    this.restore(this.history.pop());
+    const { positionKey, ...previous } = this.history.pop();
+    this.restore(previous);
     return true;
   }
 
@@ -245,15 +246,36 @@ export class ChessGame {
     const legal = this.moves(fromIndex).find(m => m.to === toIndex);
     if (!legal || (promotion !== null && (!legal.promotion || typeof promotion !== "string" || !/^[qrbn]$/i.test(promotion)))) return null;
     if (promotion) legal.promotion = this.turn === "w" ? promotion.toUpperCase() : promotion.toLowerCase();
-    this.history.push(this.snapshot());
+    this.history.push({ ...this.snapshot(), positionKey: this.repetitionKey() });
     this.applyUnchecked(legal);
     return legal;
+  }
+
+  repetitionKey(legal) {
+    const ep = this.ep !== null && (legal ?? this.moves()).some(move => move.enPassant) ? this.ep : "-";
+    return this.board.map(piece => piece || ".").join("") + this.turn + this.castling + ep;
   }
 
   status(legal = this.moves()) {
     if (!legal.length && this.inCheck()) return { over: true, type: "checkmate", winner: this.turn === "w" ? "b" : "w" };
     if (!legal.length) return { over: true, type: "stalemate", winner: null };
-    if (this.halfmove >= 100) return { over: true, type: "draw", winner: null };
+    const draw = reason => ({ over: true, type: "draw", winner: null, reason });
+    if (this.halfmove >= 100) return draw("Fifty moves per side without a pawn move or capture.");
+    if (this.history.length >= 8) {
+      const key = this.repetitionKey(legal);
+      if (this.history.filter(entry => entry.positionKey === key).length >= 2)
+        return draw("The same position occurred three times.");
+    }
+    const material = this.board.filter(p => p && typeOf(p) !== "k");
+    if (!material.length || (material.length === 1 && /[bn]/i.test(material[0])))
+      return draw("There is not enough material to checkmate.");
+    if (material.every(p => typeOf(p) === "b")) {
+      const colors = new Set();
+      this.board.forEach((piece, i) => {
+        if (typeOf(piece) === "b") colors.add((Math.floor(i / 8) + i) % 2);
+      });
+      if (colors.size === 1) return draw("Only kings and bishops on the same color remain.");
+    }
     return { over: false, type: this.inCheck() ? "check" : "playing", winner: null };
   }
 }

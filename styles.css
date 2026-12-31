@@ -221,7 +221,7 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
 #lessonChoices button { min-height:44px; white-space:normal }
 #lessonResult { line-height:1.5; color:#b6f7e5 }
 
-.board { container-type:inline-size }
+.board { container-type:inline-size; border-radius:clamp(5px,1.5vw,12px) }
 .board .square { font-size:10.5cqi }
 .board .coord { opacity:1; color:#271b49; font:800 clamp(8px,2.05cqi,13px)/1 system-ui }
 .board .dark .coord { color:white; text-shadow:0 1px 2px #281a5d }

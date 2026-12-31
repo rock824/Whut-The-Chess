@@ -48,7 +48,15 @@ assert.throws(() => new ChessGame("8/8/8/8/8/8/8/8 w"), /FEN/);
 assert.equal(new ChessGame().move("i2", "a4"), null);
 assert.equal(new ChessGame().move("e2", "e4", "Q"), null);
 const bare = new ChessGame("4k3/8/8/8/8/8/8/4K3 w KQ - 0 1");
+assert.equal(bare.status().type, "draw");
 assert.equal(bare.move("e1","g1"), null);
+const repeat = new ChessGame();
+for (let i = 0; i < 2; i++) {
+  for (const pair of ["g1f3","g8f6","f3g1","f6g8"]) assert.ok(repeat.move(pair.slice(0,2),pair.slice(2)));
+}
+assert.match(repeat.status().reason, /three times/);
+repeat.undo();
+assert.equal(repeat.status().over,false);
 const blackMate = new ChessGame("5rk1/6pp/8/8/8/8/6PP/7K b - - 0 1");
 for (const level of ["pet","pawnawan","knight","force","jedi"]) {
   const start = performance.now();
