@@ -1,15 +1,28 @@
 // Only the disposable PostgreSQL service in PR Validation is used here.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, unlinkSync, rmdirSync } from "node:fs";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { chromium } from "playwright";
+import { chromium, request } from "playwright";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const {server,url} = await import("./fixture.mjs");
+const scratch = mkdtempSync(join(tmpdir(),"chess-https-"));
+const key = join(scratch,"key.pem"), cert = join(scratch,"cert.pem");
+execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1",
+  "-subj","/CN=127.0.0.1","-addext","subjectAltName=IP:127.0.0.1","-keyout",key,"-out",cert],{stdio:"ignore"});
+const {server:fixture} = await import("./fixture.mjs");
+const server = createServer({key:readFileSync(key),cert:readFileSync(cert)},fixture.listeners("request")[0]);
+fixture.close();
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const url="https://127.0.0.1:"+server.address().port+"/";
 const origin = new URL(url).origin;
-const api = "http://127.0.0.1:18765";
+const api = "https://127.0.0.1:18765";
 const secret = "temporary-local-test-only";
-const backend = spawn("python", ["-m","uvicorn","app.main:app","--host","127.0.0.1","--port","18765"], {
+const backend = spawn("python", ["-m","uvicorn","app.main:app","--host","127.0.0.1","--port","18765",
+  "--ssl-keyfile",key,"--ssl-certfile",cert], {
   cwd:"backend", stdio:"inherit",
   env:{ PATH:process.env.PATH, DATABASE_URL:"postgresql://chess:test-only@localhost:5432/chess_test",
     SESSION_SECRET:secret.repeat(2), REGISTRATION_CODE:secret, ALLOWED_ORIGINS:origin, APP_BASE_URL:origin }
@@ -18,7 +31,7 @@ let browser;
 const errors = [];
 const account = "TwinBoardQA";
 async function openPlayer(mode) {
-  const page = await browser.newPage({serviceWorkers:"block"});
+  const page = await browser.newPage({serviceWorkers:"block",ignoreHTTPSErrors:true});
   page.setDefaultTimeout(10000);
   page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/*",route=>{
@@ -48,13 +61,14 @@ async function synced(page) {
     return save?.account?.owner && !save.account.dirty;
   });
 }
+const probe = await request.newContext({ignoreHTTPSErrors:true,baseURL:api});
 try {
   for (let attempt=0;attempt<50;attempt++) {
     if (backend.exitCode !== null) throw Error("Local API stopped");
-    if (await fetch(api+"/health").then(r=>r.ok).catch(()=>false)) break;
+    if (await probe.get("/health").then(r=>r.ok()).catch(()=>false)) break;
     await wait(200);
   }
-  assert.deepEqual(await (await fetch(api+"/health")).json(),{status:"ok"});
+  assert.deepEqual(await (await probe.get("/health")).json(),{status:"ok"});
   browser=await chromium.launch({channel:"chrome"});
   const first=await openPlayer("register");
   await synced(first);
@@ -81,5 +95,9 @@ try {
 } finally {
   backend.kill();
   server.close();
+  await probe.dispose();
+  unlinkSync(key);
+  unlinkSync(cert);
+  rmdirSync(scratch);
   await browser?.close();
 }
