@@ -36,8 +36,10 @@ coachToggle.setAttribute("aria-controls", "whit-coach-panel");
 coachToggle.setAttribute("aria-expanded", "false");
 coachToggle.textContent = "♞ Coach Whit";
 coach.hidden = true;
+let coachAutoOpened = false;
 coachToggle.addEventListener("click", () => {
   coach.hidden = !coach.hidden;
+  coachAutoOpened = false;
   coachToggle.setAttribute("aria-expanded", String(!coach.hidden));
   coachToggle.textContent = coach.hidden ? "♞ Coach Whit" : "× Hide coach";
 });
@@ -81,7 +83,11 @@ function showWhitReaction(type, force = false) {
   lastReactionAt = Date.now();
   const pick = options[Math.floor(Math.random() * options.length)];
   document.getElementById("whit-coach-tip").textContent = pick.symbol + " " + pick.line;
-  if (coach.hidden) { coach.hidden = false; coachToggle.setAttribute("aria-expanded","true"); coachToggle.textContent = "× Hide coach"; }
+  if (coach.hidden && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    coach.hidden = false; coachAutoOpened = true;
+    coachToggle.setAttribute("aria-expanded","true"); coachToggle.textContent = "× Hide coach";
+    setTimeout(() => { if (coachAutoOpened) { coach.hidden = true; coachAutoOpened = false; coachToggle.setAttribute("aria-expanded","false"); coachToggle.textContent = "♞ Coach Whit"; } }, 4000);
+  }
   coach.classList.remove("whit-coach-celebrate");
   void coach.offsetWidth;
   coach.classList.add("whit-coach-celebrate");
