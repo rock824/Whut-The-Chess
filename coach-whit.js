@@ -10,6 +10,7 @@ const tips = [
 const coach = document.createElement("aside");
 coach.className = "whit-coach";
 coach.setAttribute("aria-label", "Coach Whit");
+coach.id = "whit-coach-panel";
 coach.innerHTML = `<div class="whit-coach-avatar" aria-hidden="true">♞</div><div class="whit-coach-copy"><strong>Coach Whit</strong><p id="whit-coach-tip">Ready to level up? Let's play smart chess!</p><div class="whit-coach-actions"><button type="button" id="whit-coach-hint">Coach tip</button><button type="button" id="whit-coach-toasty">Toasty! 🎉</button></div></div>`;
 const sparta = document.createElement("div");
 sparta.className = "whit-sparta";
@@ -28,7 +29,19 @@ const overlay = document.createElement("div");
 overlay.className = "whit-toasty";
 overlay.setAttribute("aria-hidden", "true");
 overlay.innerHTML = `<div class="whit-toasty-figure"><span class="whit-toasty-placeholder">😎</span></div><span class="whit-toasty-caption">TOASTY!</span>`;
-document.body.append(coach, overlay, sparta);
+const coachToggle = document.createElement("button");
+coachToggle.type = "button";
+coachToggle.className = "whit-coach-toggle";
+coachToggle.setAttribute("aria-controls", "whit-coach-panel");
+coachToggle.setAttribute("aria-expanded", "false");
+coachToggle.textContent = "♞ Coach Whit";
+coach.hidden = true;
+coachToggle.addEventListener("click", () => {
+  coach.hidden = !coach.hidden;
+  coachToggle.setAttribute("aria-expanded", String(!coach.hidden));
+  coachToggle.textContent = coach.hidden ? "♞ Coach Whit" : "× Hide coach";
+});
+document.body.append(coachToggle, coach, overlay, sparta);
 document.getElementById("whit-coach-hint").addEventListener("click", () => {
   const tip = document.getElementById("whit-coach-tip");
   tip.textContent = tips[Math.floor(Math.random() * tips.length)];
@@ -68,6 +81,7 @@ function showWhitReaction(type, force = false) {
   lastReactionAt = Date.now();
   const pick = options[Math.floor(Math.random() * options.length)];
   document.getElementById("whit-coach-tip").textContent = pick.symbol + " " + pick.line;
+  if (coach.hidden) { coach.hidden = false; coachToggle.setAttribute("aria-expanded","true"); coachToggle.textContent = "× Hide coach"; }
   coach.classList.remove("whit-coach-celebrate");
   void coach.offsetWidth;
   coach.classList.add("whit-coach-celebrate");
