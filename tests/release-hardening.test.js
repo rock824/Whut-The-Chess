@@ -5,7 +5,8 @@ const coach = readFileSync(new URL("../coach-whit.js", import.meta.url), "utf8")
 assert.match(app, /focusedSquare/, "board focus restoration present");
 assert.match(app, /focus\(\{preventScroll:true\}\)/, "board focus restored without scrolling");
 assert.match(app, /whitCaptureStreak = 0;\s*\n  playGame = new ChessGame\(\)/, "new game resets capture streak");
-assert.match(app, /whitCaptureStreak = 0; moveStory\.splice/, "undo resets capture streak");
+assert.match(app, /whitCaptureStreak = 0; moveStory\.splice\(-undone\)/, "undo resets capture streak and removes only undone plies");
+assert.match(app, /let undone = 1/, "undo counts plies accurately");
 assert.match(app, /whitCaptureStreak === 3/, "third capture is the sole streak trigger");
 assert.doesNotMatch(coach, /<img[^>]+src=["'](?:data:|https?:)/, "no embedded public likeness");
 
