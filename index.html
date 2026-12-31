@@ -8,7 +8,16 @@
   <title>Whit the Chess? — Play. Learn. Level Up.</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2317152c'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='45' fill='%23ffc947'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
   <script>try{const p=JSON.parse(localStorage.getItem("whitChessPreferences")||"{}");document.documentElement.dataset.theme=p.theme||"light";document.documentElement.dataset.pieceTheme=p.pieceTheme||"whit"}catch{}</script>
-  <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    if (location.protocol !== "file:") {
+      for (const [rel,href] of [["manifest","manifest.webmanifest"],["stylesheet","https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fredoka:wght@600;700&display=swap"]]) {
+        const link = document.createElement("link");
+        link.rel = rel;
+        link.href = href;
+        document.head.append(link);
+      }
+    }
+  </script>
   <link rel="apple-touch-icon" href="knight-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -429,7 +438,22 @@
     </section>
   </div>
   <script src="config.js"></script>
-  <script type="module" src="app.js"></script>
-  <script type="module" src="coach-whit.js"></script>
+  <script>
+    const localLaunch = location.protocol === "file:";
+    for (const src of localLaunch ? ["local-game.js"] : ["app.js","coach-whit.js"]) {
+      const script = document.createElement("script");
+      if (!localLaunch) script.type = "module";
+      script.src = src;
+      script.async = false;
+      script.onerror = () => {
+        const notice = document.getElementById("offlineNotice");
+        notice.textContent = localLaunch
+          ? "Game files missing. Extract the entire ZIP, then open index.html inside the folder."
+          : "Game files could not load. Reconnect and reload this page.";
+        notice.hidden = false;
+      };
+      document.body.append(script);
+    }
+  </script>
 </body>
 </html>

@@ -2,12 +2,43 @@ import { testSync } from "./sync.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit } from "playwright";
 import { url, server } from "./fixture.mjs";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+
+async function directLaunch(browser, path = resolve(process.env.CHESS_ROOT || ".", "index.html")) {
+  const page = await browser.newPage({viewport:{width:1700,height:1345}});
+  const errors = [], network = [];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if (m.type()==="error") errors.push(m.text());});
+  await page.route(/^https?:/,r=>{network.push(r.request().url());return r.abort();});
+  await page.goto(pathToFileURL(resolve(path)).href);
+  assert.deepEqual(errors,[]);
+  assert.equal(await page.locator("#playBoard .square").count(),64);
+  assert.equal(await page.locator("#playBoard .piece").count(),32);
+  assert.ok(await page.isDisabled("#profileButton"));
+  assert.ok(await page.isVisible(".whit-coach-toggle"));
+  if (process.env.CHESS_SHOTS) await page.screenshot({path:"../direct-launch.png"});
+  await page.selectOption("#difficultySelect","jedi");
+  await page.click('#playBoard [data-index="52"]');
+  await page.click('#playBoard [data-index="36"]');
+  await page.waitForFunction(()=>document.querySelectorAll("#moveLog .move-number").length===2,null,{timeout:8000});
+  await page.reload();
+  assert.equal(await page.locator("#moveLog .move-number").count(),2);
+  await page.click("#undoButton");
+  assert.equal(await page.locator("#moveLog .move-number").count(),0);
+  assert.deepEqual(network,[]);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log("Direct file launch, expert reply, reload and undo passed without network requests.");
+}
 try {
 const channel = process.env.CHESS_BROWSER;
 for (const engine of channel ? [chromium] : [chromium, firefox, webkit]) {
 let browser;
 try {
   browser = await engine.launch({headless:true,channel});
+  if (engine === chromium) await directLaunch(browser);
+  if (engine === chromium && process.env.CHESS_STANDALONE) await directLaunch(browser,process.env.CHESS_STANDALONE);
   const page = await browser.newPage({viewport:{width:375,height:812}});
   await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   page.setDefaultTimeout(8000);
@@ -21,6 +52,7 @@ try {
     Date.now = () => sessionStorage.testDay ? Number(sessionStorage.testDay) * 86400000 : now();
   });
   await page.goto(url,{waitUntil:"networkidle"});
+  assert.equal(await page.locator('script[src="local-game.js"]').count(),0);
   assert.equal(await page.locator("#playBoard .square").count(),64);
   console.log("Browser smoke: board loaded");
   const guideSquare = n => page.locator('#guideBoard [data-index="'+n+'"]');

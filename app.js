@@ -210,7 +210,8 @@ function pieceSymbol(piece) {
   return preferences.pieceTheme === "letters" ? LETTER_PIECES[piece] : PIECE_SYMBOLS[piece];
 }
 
-const API_BASE = (window.WHIT_CHESS_CONFIG?.apiBase || "").replace(/\/$/, "");
+const fromDisk = location.protocol === "file:";
+const API_BASE = fromDisk ? "" : (window.WHIT_CHESS_CONFIG?.apiBase || "").replace(/\/$/, "");
 let syncTimer;
 
 let saveRevision = 0;
@@ -1306,7 +1307,7 @@ function botMove() {
   botTimer = null;
   if (!botThinking || playGame.turn === playerSide || playGame.status().over) return;
   const level = tiers[effectiveTier()];
-  if (!["force","jedi"].includes(level)) return finishReply(coachMove(playGame, level));
+  if (fromDisk || !["force","jedi"].includes(level)) return finishReply(coachMove(playGame, level));
   const generation = matchGeneration;
   const complete = move => {
     if (generation !== matchGeneration) return;
@@ -2008,6 +2009,11 @@ $("#nextChallenge").addEventListener("click", () => {
 
 async function startApp() {
   loadPreferences(); loadProgress(); updateSoundButton(); openMatch(); renderLessons(); renderOpenings(); renderChallenge();
+  if (fromDisk) {
+    $("#profileButton").disabled = true;
+    $("#profileButton").title = "Local play only. Account sync requires the hosted game.";
+    return;
+  }
   await restoreRemoteSession();
   await handleAccountLink();
 }
@@ -2023,7 +2029,7 @@ window.addEventListener("online", () => {
   if (account.owner && !conflict) restoreRemoteSession();
 });
 window.addEventListener("offline", networkStatus);
-if ("serviceWorker" in navigator && window.isSecureContext) {
+if (!fromDisk && "serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {
     // Storage restrictions must never prevent a normal online match.
     console.warn("Offline play is unavailable in this browser.");
