@@ -5,7 +5,7 @@ import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 
 // Only export the reviewed web files from one immutable revision.
-const assets = ["index.html","404.html","styles.css","config.js","app.js","engine.js","match.js","positions.js","effects.js",
+const assets = ["index.html","404.html","styles.css","config.js","app.js","engine.js","search-worker.js","match.js","positions.js","effects.js",
   "strategy-data.js","practice.js","coach-whit.js","sw.js","manifest.webmanifest",
   "knight-192.png","knight-512.png","whit-knight.svg"];
 const git = (...args) => execFileSync("git", ["-c", "core.autocrlf=false", ...args]);

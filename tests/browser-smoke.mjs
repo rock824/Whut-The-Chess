@@ -274,7 +274,7 @@ try {
       const requests = await (await caches.open(keys[0])).keys();
       return requests.map(r => r.url).sort();
     });
-    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","match.js","positions.js","effects.js","practice.js",
+    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","search-worker.js","match.js","positions.js","effects.js","practice.js",
       "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"]
       .map(file => url + file).sort());
     await page.context().setOffline(true);
@@ -290,7 +290,36 @@ try {
     assert.equal(await page.locator("#moveLog .move-number").count(),2,"one restored reply");
     await page.locator("#undoButton").click();
     assert.ok(await page.locator("#undoButton").isDisabled());
+    await page.selectOption("#difficultySelect","jedi");
+    await page.evaluate(() => {
+      const NativeWorker = window.Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener("message", () => window.workerReplied = true);
+        }
+      };
+    });
+    await play(52,36);
+    assert.ok(await page.evaluate(() => window.workerReplied), "offline expert reply came from worker");
+    await page.locator("#undoButton").click();
+    await page.evaluate(() => {
+      window.Worker = class {
+        postMessage() { window.searchStarted = true; }
+        terminate() { window.searchStopped = true; }
+      };
+    });
+    await page.locator('#playBoard [data-index="52"]').click();
+    await page.locator('#playBoard [data-index="36"]').click();
+    await page.waitForFunction(() => window.searchStarted);
+    await page.locator("#undoButton").click();
+    assert.ok(await page.evaluate(() => window.searchStopped));
+    await page.evaluate(() => { window.Worker = undefined; });
+    await page.selectOption("#difficultySelect","force");
+    await play(52,36);
+    await page.locator("#undoButton").click();
     await page.context().setOffline(false);
+    console.log("Offline expert worker, cancellation and fallback passed");
     console.log("Offline reload, cache allowlist and coach reply passed");
     await testSync(browser,url,assert);
   }

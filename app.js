@@ -745,6 +745,14 @@ let playLegal = [];
 let playHint = [];
 let botThinking = false;
 let botTimer = null;
+let searchWorker = null;
+function cancelReply() {
+  matchGeneration += 1;
+  clearTimeout(botTimer);
+  botTimer = null;
+  searchWorker?.terminate();
+  searchWorker = null;
+}
 let matchGeneration = 0;
 let moveStory = [];
 let gameXP = 0;
@@ -995,7 +1003,27 @@ function botMove() {
   botTimer = null;
   if (!botThinking || playGame.turn !== "b" || playGame.status().over) return;
   const level = tiers[effectiveTier()];
-  const move = coachMove(playGame, level);
+  if (!["force","jedi"].includes(level)) return finishReply(coachMove(playGame, level));
+  const generation = matchGeneration;
+  const complete = move => {
+    if (generation !== matchGeneration) return;
+    cancelReply();
+    finishReply(move ?? coachMove(playGame, level));
+  };
+  try {
+    searchWorker = new Worker(new URL("./search-worker.js", import.meta.url), { type:"module" });
+    searchWorker.onmessage = event => complete(event.data);
+    searchWorker.onerror = event => { event.preventDefault(); complete(); };
+    searchWorker.onmessageerror = () => complete();
+    botTimer = setTimeout(() => complete(), 8000);
+    searchWorker.postMessage({ level, position:playGame.snapshot(),
+      keys:playGame.history.map(entry => entry.positionKey) });
+  } catch {
+    complete();
+  }
+}
+
+function finishReply(move) {
   if (move) {
     playGame.move(move.from, move.to, move.promotion); moveStory.push({ side: "Whit", text: prettyMove(move) });
     if (move.captured) whitCaptureStreak = 0;
@@ -1119,9 +1147,7 @@ $("#hintButton").addEventListener("click", () => {
 
 $("#undoButton").addEventListener("click", () => {
   if (botThinking) {
-    matchGeneration += 1;
-    clearTimeout(botTimer);
-    botTimer = null;
+    cancelReply();
     botThinking = false;
   }
   document.dispatchEvent(new Event("whit:cancel"));
@@ -1142,6 +1168,7 @@ $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTh
 $("#difficultySelect").addEventListener("change", event => { changedLevel ||= playGame.history.length > 0;
   preferences.difficulty = event.target.value;
   activeTier = state.skills.matches?.tier ?? 2;
+  if (botThinking) { cancelReply(); scheduleReply(); }
   savePreferences(); writeMatch(); showStats(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
@@ -1162,9 +1189,7 @@ function resetMatch() {
   missionAwarded = false;
   creditedMoves.clear();
   document.dispatchEvent(new Event("whit:cancel"));
-  matchGeneration += 1;
-  clearTimeout(botTimer);
-  botTimer = null;
+  cancelReply();
   whitCaptureStreak = 0;
   playGame = new ChessGame(); playSelected = null; playLegal = []; playHint = []; moveStory = []; botThinking = false; gameXP = 0;
   Object.keys(missions).forEach(key => delete missions[key]); Object.assign(missions, { center: false, develop: false, castle: false });

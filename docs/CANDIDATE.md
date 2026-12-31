@@ -4,13 +4,13 @@ This branch is for internal QA. Passing automation does not authorize publicatio
 
 ## Build and verify
 
-Use Node 22 or 24 and a clean Git checkout. Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, `npm test` and `npm run candidate`. The last command tests a staging copy of 17 public frontend files from HEAD and writes a revision-named ZIP and SHA-256 sidecar under dist. Set CHESS_BROWSER to chrome or msedge for an installed browser. Leave it unset for the full matrix.
+Use Node 22 or 24 and a clean Git checkout. Run `npm ci`, `npx playwright install --with-deps chromium firefox webkit`, `npm test` and `npm run candidate`. The last command tests a staging copy of 18 public frontend files from HEAD and writes a revision-named ZIP and SHA-256 sidecar under dist. Set CHESS_BROWSER to chrome or msedge for an installed browser. Leave it unset for the full matrix.
 
 Serve the unpacked directory over HTTP. The build preserves config.js and its existing API URL. Automated tests block external traffic. Use a separate test API and synthetic accounts for manual profile and sync testing. The ZIP excludes backend, custom domain configuration and infrastructure files. Keep all likeness materials outside this checkout. The geometric knight is the public character. Review any future likeness distribution separately with the owner, including the risk of viewers saving displayed pixels.
 
 ## Offline play and practice
 
-Use a secure origin or localhost. After an online visit the worker caches 15 exact static URLs in its installation directory. Account requests, links with query parameters and external fonts stay outside that cache. After changing a cached file run `npm run offline:refresh` and commit sw.js with the change. Close old game tabs to activate a waiting update.
+Use a secure origin or localhost. After an online visit the worker caches 16 exact static URLs in its installation directory. Account requests, links with query parameters and external fonts stay outside that cache. After changing a cached file run `npm run offline:refresh` and commit sw.js with the change. Close old game tabs to activate a waiting update.
 
 Daily Mate rotates 14 positions at midnight UTC. Each day awards 15 XP once per progress record. Missed tactics remain due until solved, then return on a later date. Six badges derive from existing progress. The browser clock and saves are player-controlled. Avoid using these rewards for prizes or competitive rankings.
 
