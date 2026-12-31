@@ -689,8 +689,8 @@ function renderBoard(element, board, options = {}) {
       }
     }
     if (target === index) { const star = document.createElement("span"); star.className = "piece"; star.textContent = "⭐"; square.append(star); }
-    if (labels && col === 0) { const label = document.createElement("span"); label.className = "coord rank"; label.textContent = 8 - row; square.append(label); }
-    if (labels && row === 7) { const label = document.createElement("span"); label.className = "coord file"; label.textContent = FILES[col]; square.append(label); }
+    if (labels && col === 0) { const label = document.createElement("span"); label.className = "coord rank"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = 8 - row; square.append(label); }
+    if (labels && row === 7) { const label = document.createElement("span"); label.className = "coord file"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = FILES[col]; square.append(label); }
     if (onClick) square.addEventListener("click", () => onClick(index)); else square.disabled = true;
     rank.append(square);
   });

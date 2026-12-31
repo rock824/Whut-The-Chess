@@ -1,0 +1,74 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { url,server } from "./fixture.mjs";
+
+const browser = await chromium.launch({channel:process.env.CHESS_BROWSER || "chrome"});
+const output = process.env.AUDIT_DIR || "dist/audit";
+try {
+  await mkdir(output,{recursive:true});
+  const page = await browser.newPage({ viewport:{width:1440,height:1000},hasTouch:true,reducedMotion:"reduce" });
+  await page.route("**/*",r=>r.request().url().startsWith(url) ? r.continue() : r.abort());
+  const errors = [], failures = [], scans = [];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(url,{waitUntil:"networkidle"});
+  await page.addScriptTag({content:await readFile(process.env.AXE_PATH || "node_modules/axe-core/axe.min.js","utf8")});
+  const version = await page.evaluate(()=>axe.version);
+  const widths=[320,375,560,768,820,901,1024,1200,1440];
+  const views=["play","learn","openings","challenges"];
+  const scan = async name => {
+    const result=await page.evaluate(async()=>{
+      const report=await axe.run(document,{runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]}});
+      return {incomplete:report.incomplete.map(rule=>rule.id), violations:report.violations.map(rule=>({
+        id:rule.id,nodes:rule.nodes.map(n=>[n.target.join(" "),n.failureSummary])
+      }))};
+    });
+    scans.push({name,...result});
+    await page.screenshot({path:output+"/"+name+".png",fullPage:true});
+  };
+  for(const theme of ["light","dark"]) {
+    await page.click(".nav-tab[data-view-target=play]");
+    if(theme==="dark")await page.tap("#themeToggle");
+    for(const width of widths) {
+      await page.setViewportSize({width,height:900});
+      for(const view of views) {
+        await page.click(".nav-tab[data-view-target="+view+"]");
+        const geometry = await page.evaluate(()=>{
+          const board=document.querySelector(".view.active .board")?.getBoundingClientRect();
+          return {width:document.documentElement.scrollWidth,board:board && [board.x,board.right,board.width,board.height]};
+        });
+        const b=geometry.board;
+        if(geometry.width>width+2 || (b&&(b[0]<-1 || b[1]>width+1 || Math.abs(b[2]-b[3])>1)))
+          failures.push({theme,width,view,geometry});
+        if(width===320 || width===1440)await scan(theme+"-"+width+"-"+view);
+      }
+    }
+  }
+  await page.click(".nav-tab[data-view-target=play]");
+  await page.click(".stats summary");
+  await page.click(".sound-settings summary");
+  await scan("controls");
+  await page.click("#newGameButton");
+  await page.selectOption("#difficultySelect","adaptive");
+  await page.click('#playBoard [data-index="52"]');
+  await scan("selected");
+  await page.click('#playBoard [data-index="36"]');
+  await page.waitForFunction(()=>!document.querySelector("#reviewButton").disabled);
+  await page.click("#reviewButton");
+  await scan("review");
+  await page.keyboard.press("Escape");
+  await page.click(".whit-coach-toggle");
+  await scan("coach");
+  await page.click(".whit-coach-toggle");
+  await page.click("#profileButton");
+  await scan("profile");
+  const result = {browser:browser.version(),version,layouts:widths.length*views.length*2,failures,errors,scans};
+  await writeFile(output+"/report.json",JSON.stringify(result,null,2));
+  console.log(browser.version(),version,"layouts",result.layouts,"failures",JSON.stringify(failures),"exceptions",errors);
+  const counts={};
+  for(const {violations} of scans)for(const {id,nodes} of violations)counts[id]=(counts[id]||0)+nodes.length;
+  console.log("axe findings",counts);
+  assert.deepEqual(failures,[]);
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(counts,{});
+}finally{await browser.close();server.close()}

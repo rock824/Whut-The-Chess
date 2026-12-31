@@ -362,3 +362,17 @@ html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) d
 .adaptive-note { flex:1 1 100% }
 #reviewDialog .insight p { font-size:.88rem }
 #reviewStatus { min-height:auto; margin-bottom:8px }
+
+/* Keep training text legible on each surface, including fixed-color cards. */
+html[data-theme="light"] { --muted:#5c5672 }
+.nav-tab:not(.active) { color:#554e69 }
+#lessonChoices .action { background:#f1edff; color:#30235d }
+.principles-card,html[data-theme] .principles-card .eyebrow.yellow { color:#392715 }
+.opening-choice.active small { color:white; opacity:1 }
+.challenge-score { color:#321b37 }
+html[data-theme="dark"] .mission-top,html[data-theme="dark"] .opening-notes .eyebrow,
+html[data-theme="dark"] .profile-dialog .eyebrow,html[data-theme="dark"] .profile-dialog summary { color:#cfbfff }
+html[data-theme="dark"] .plan-box span { color:#7df4d2 }
+.coord::before { content:attr(data-coordinate) }
+
+html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-card .done span { color:#7df4d2 }

@@ -1,0 +1,25 @@
+# Whitplex Visual Fidelity Standard review
+
+31 December 2026 · Whit the Chess · internal release candidate
+
+**Decision — keep the PR in draft.** The automated checks below passed locally. This review uses the project's game and release requirements. No versioned WVFS scoring rubric was found in the repository. Human sign-off remains open.
+
+## Visual and interaction review
+
+| Area | Evidence and disposition |
+| --- | --- |
+| Composition | Chrome 159, 320, 375, 560, 768, 820, 901, 1024, 1200 and 1440 CSS pixels wide at 900 high. Play, Learn, Strategy and Challenges in both themes passed 72 document width and board geometry checks. |
+| Identity | Screenshot review retained purple and cream squares, gold accents, outlined pieces and the original knight. The coach and statistics stack below play on narrow screens. Challenges requires vertical scrolling at 320 px. Check one-handed reach on phones. |
+| Hierarchy and readability | Corrected text contrast across cards, menus and profile states, including completed dark missions. Corrected the brand name and separated decorative coordinates from spoken square labels. Coach announcements now cover the message alone. |
+| Accessibility | axe-core 4.14.1 found no violations in 21 scans with WCAG 2 A/AA, 2.1 A/AA and 2.2 AA tags. Sixteen endpoint layouts plus controls, selection, review, coach and profile. Incomplete results included contrast, prohibited ARIA attributes and visible label matching. Manually check those, focus order, zoom, announcements and touch targets with assistive technology. |
+| Feedback | Chrome smoke tests covered review, replay and the delayed opponent move. The audit uses reduced motion. Check normal motion pacing, promotion, checkmate and interruption on physical devices. Eight effects passed peak, RMS and endpoint checks at 44.1 and 48 kHz. Listen on phone speakers and headphones for balance and fatigue. |
+| Learning | Verified 44 strategy lines with 187 moves. Retained eight original tactics and checked 200 added mates and 40 knight forks against legal replies. Check difficulty ordering, clarity and repetition with learners. |
+| Persistence | Chrome passed offline reload, pending coach reply, delayed sync, conflict recovery and duplicate result prevention. The fixture uses synthetic responses. Verify real account isolation and concurrent sessions in staging. |
+| Performance | Local headless Chrome, 40 successive positions, cycling five tiers with random source fixed at 0.42. P95 search times in tier order were 0.1, 0.1, 1.8, 9.4 and 126.6 ms. Twenty White move analyses had P95 10.8 ms. Ten 40-ply restores peaked at 2.4 ms. Strongest search reached 138.1 ms on the main thread. Profile on a lower-end phone before approving animation smoothness. |
+| Coach and privacy | The release list includes the geometric mascot. No likeness material was added. Private cinematic footage remains outside the public project. Verify captions, skip, reduced motion and distribution rights before introducing any such footage. |
+
+## Reproduction and release gates
+
+Run `npm ci`, `npm test`, `npm run test:browser`, `npm run candidate` and `npm run audit:wvfs`. See [candidate instructions](CANDIDATE.md) for browser setup. The audit defaults to installed Chrome. Set CHESS_ROOT to the unpacked ZIP for package checks. Archive dist/audit/report.json and the PNGs with the revision. The local fixture substitutes the account endpoint and blocks external traffic. Recheck production fonts and network failure behavior in staging.
+
+Require passing PR workflows, verified package contents, physical iOS and Android checks, keyboard and screen reader review, learner playtests, staging account recovery and sync, rights and privacy review, and a tested rollback before publishing. Keep production unchanged pending those gates.

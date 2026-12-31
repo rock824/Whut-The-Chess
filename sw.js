@@ -1,5 +1,5 @@
 // Offline play uses only this scope's public static game files.
-const revision = "184e8542f3c56139e68d";
+const revision = "17fc563dcc25636ea468";
 const assets = ["index.html","styles.css","config.js","app.js","engine.js","match.js","positions.js","effects.js","practice.js",
   "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"];
 const scope = self.registration.scope;
