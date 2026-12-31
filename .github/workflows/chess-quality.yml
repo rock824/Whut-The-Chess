@@ -27,5 +27,5 @@ jobs:
       - run: node --check app.js && node --check coach-whit.js && node --check engine.js
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:browser
+      - run: npm run candidate
         timeout-minutes: 3

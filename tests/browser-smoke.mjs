@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
-const root = process.cwd();
+const root = process.env.CHESS_ROOT || process.cwd();
 const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json"};
 const server = createServer(async (req,res)=>{
   const pathname = new URL(req.url,"http://localhost").pathname;
@@ -141,6 +141,12 @@ try {
   assert.equal(await page.locator("#missionProgress").innerText(),"2 / 3");
   await play(60,62);
   assert.equal(await xp(),earned,"undo and replay cannot duplicate mission or move XP");
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
+  });
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#themeToggle").click();
+  assert.equal(await page.locator("#playBoard .square").count(),64,"storage denied");
   assert.deepEqual(errors,[],"no browser runtime exceptions");
   console.log((channel || engine.name())+" mobile smoke test passed.");
 } finally {await browser?.close(); }

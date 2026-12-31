@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/engine.test.js && node tests/curriculum.test.js && node tests/release-hardening.test.js",
+    "candidate": "node candidate.mjs",
     "test:browser": "node tests/browser-smoke.mjs"
   },
   "devDependencies": {
