@@ -195,3 +195,14 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
 
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #playBoard .square:focus-visible{outline:4px solid #ffcc35;outline-offset:-5px;z-index:5;box-shadow:inset 0 0 0 2px #17152c}
+
+/* WVFS 2D motion polish: feedback remains subtle, legible and inexpensive. */
+@keyframes whit-piece-arrive{0%{transform:translateY(-9%) scale(.86);opacity:.55}55%{transform:translateY(2%) scale(1.055);opacity:1}100%{transform:translateY(-1px) scale(1);opacity:1}}
+#playBoard .square.just-moved .piece{animation:whit-piece-arrive 240ms cubic-bezier(.2,.8,.25,1) both}
+#playBoard .square.capture.just-moved .piece{animation-duration:280ms}
+#playBoard .square.legal.quiet::before{transition:transform 120ms ease,opacity 120ms ease}
+#playBoard .square.legal.quiet:hover::before{transform:scale(1.2);opacity:.8}
+@media(prefers-reduced-motion:reduce){
+ #playBoard .square.just-moved .piece,#playBoard .square.capture.just-moved .piece{animation:none}
+ #playBoard .square.legal.quiet::before{transition:none}
+}
