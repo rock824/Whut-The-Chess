@@ -579,8 +579,31 @@ function renderPlay() {
   $("#undoButton").disabled = botThinking || playGame.history.length === 0;
   renderMoveLog(); updateMissions();
   const last = playGame.lastMove;
-  if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}. ${turnLabel.textContent}`);
+  if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}${last.promotion ? ", promoted to " + pieceName(last.promotion) : ""}. ${turnLabel.textContent}`);
   else announceChessStatus(turnLabel.textContent);
+}
+
+const promotionDialog = $("#promotion");
+let pendingPromotion = null;
+function choosePromotion(move) {
+  pendingPromotion = move;
+  $("#promotionTitle").textContent = "Promote on " + indexToSquare(move.to);
+  promotionDialog.showModal();
+}
+promotionDialog.addEventListener("cancel", () => { pendingPromotion = null; });
+$("#cancelPromotion").onclick = () => {
+  pendingPromotion = null;
+  promotionDialog.close();
+};
+for (const button of $$(".promotion-options button")) {
+  button.onclick = () => {
+    const move = pendingPromotion;
+    if (!move || !promotionDialog.open) return;
+    pendingPromotion = null;
+    promotionDialog.close();
+    makePlayerMove({ ...move, promotion: button.value });
+    $("#playBoard").querySelector('[data-index="' + move.to + '"]').focus({preventScroll:true});
+  };
 }
 
 function playClick(index) {
@@ -588,11 +611,15 @@ function playClick(index) {
   const piece = playGame.board[index];
   if (playSelected !== null) {
     const move = playLegal.find(item => item.to === index);
-    if (move) { makePlayerMove(move); return; }
+    if (move) {
+      if (move.promotion) choosePromotion(move);
+      else makePlayerMove(move);
+      return;
+    }
   }
   if (piece && colorOf(piece) === "w") {
     playSelected = index; playLegal = playGame.moves(index); playHint = [];
-    coachForSelection(piece, playLegal.length); sound("move"); renderPlay();
+    coachForSelection(piece, new Set(playLegal.map(m => m.to)).size); sound("move"); renderPlay();
   } else { playSelected = null; playLegal = []; renderPlay(); }
 }
 
@@ -600,7 +627,7 @@ let whitCaptureStreak = 0;
 function whitReact(type) { document.dispatchEvent(new CustomEvent("whit:reaction", {detail:{type}})); }
 function makePlayerMove(move) {
   const before = playGame.board[move.to];
-  const moved = playGame.move(move.from, move.to);
+  const moved = playGame.move(move.from, move.to, move.promotion);
   if (!moved) return;
   const captured = Boolean(before || moved.enPassant);
   if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
@@ -629,7 +656,7 @@ function botMove() {
   const level = $("#difficultySelect").value;
   const move = coachMove(playGame, level);
   if (move) {
-    playGame.move(move.from, move.to); moveStory.push({ side: "Whit", text: prettyMove(move) });
+    playGame.move(move.from, move.to, move.promotion); moveStory.push({ side: "Whit", text: prettyMove(move) });
     if (move.captured) whitCaptureStreak = 0;
     sound(playGame.inCheck() ? "check" : move.captured ? "capture" : "move");
   }
@@ -641,7 +668,7 @@ function botMove() {
 
 function prettyMove(move) {
   const icon = pieceSymbol(move.piece);
-  return `${icon} ${indexToSquare(move.from)} → ${indexToSquare(move.to)}${move.captured ? " ×" : ""}${move.castle ? " castle" : ""}`;
+  return `${icon} ${indexToSquare(move.from)} → ${indexToSquare(move.to)}${move.captured ? " ×" : ""}${move.castle ? " castle" : ""}${move.promotion ? " = " + pieceName(move.promotion) : ""}`;
 }
 
 function coachForSelection(piece, count) {
@@ -656,7 +683,8 @@ function coachForSelection(piece, count) {
 
 function coachAfterMove(move) {
   const destination = indexToSquare(move.to);
-  if (["d4","e4","d5","e5"].includes(destination)) setCoach("🎯", "Center control!", `${destination} is one of the four key center squares. Pieces placed there influence more of the board.`);
+  if (move.promotion) setCoach("⭐", "Promoted to " + pieceName(move.promotion), "Look along the new piece’s lines of attack from " + destination + ". What can it threaten next?");
+  else if (["d4","e4","d5","e5"].includes(destination)) setCoach("🎯", "Center control!", `${destination} is one of the four key center squares. Pieces placed there influence more of the board.`);
   else if (move.castle) setCoach("🏰", "King secured!", "Castling protects your king and brings a rook closer to the action. Two jobs with one move!");
   else if (move.captured) setCoach("⚔️", "Capture made", "Before celebrating a capture, check whether the capturing piece can be taken back.");
   else setCoach("🧠", "Good—now scan the board", "Ask what your opponent can check, capture, or threaten after your move.");
@@ -699,7 +727,17 @@ $("#hintButton").addEventListener("click", () => {
   if (botThinking || playGame.turn !== "w" || playGame.status().over) return;
   const move = bestMove(playGame, 2); if (!move) return;
   playHint = [move.from, move.to];
-  setCoach("💡", `Try ${indexToSquare(move.from)} → ${indexToSquare(move.to)}`, "This move improves your position based on safety, activity, and material. Can you see what it changes?");
+  const after = playGame.clone();
+  after.applyUnchecked(move);
+  const outcome = after.status();
+  let reason = "Which squares does your " + pieceName(move.piece) + " control after this move?";
+  if (outcome.type === "checkmate") reason = "This is checkmate. The king cannot escape, block, or capture its way out.";
+  else if (outcome.over) reason = outcome.reason || "The opponent has no legal moves. This is stalemate.";
+  else if (move.castle) reason = "Castling brings your rook into play and moves your king toward shelter.";
+  else if (move.promotion) reason = "Choose the " + pieceName(move.promotion) + " when your pawn reaches the last rank.";
+  else if (outcome.type === "check") reason = "This gives check. Which replies still keep the other king safe?";
+  else if (move.captured) reason = "This takes a " + pieceName(move.captured) + ". Can another piece take yours in return?";
+  setCoach("💡", `Try ${indexToSquare(move.from)} → ${indexToSquare(move.to)}${move.promotion ? " = " + pieceName(move.promotion) : ""}`, reason);
   renderPlay();
 });
 

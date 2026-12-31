@@ -235,3 +235,12 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
   .whit-strip { padding:8px 12px 0 }
   .whit-coach-toggle { padding:8px 14px }
 }
+
+.match-dialog { border:0; background:var(--paper); color:var(--ink); box-shadow:var(--shadow); width:min(410px,94vw); padding:clamp(16px,4vw,28px); border-radius:24px; max-height:92vh; margin:auto }
+.match-dialog::backdrop { background:#191536a8 }
+.match-dialog h2 { margin:.3em 0 }
+.match-dialog p { line-height:1.45 }
+.promotion-options { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 }
+.promotion-options button { background:#ede8ff; color:#392575; border:2px solid #9984e7; border-radius:16px; font-weight:800; padding:10px; cursor:pointer }
+.promotion-options button:hover { background:#ffe191; border-color:#ffb73b }
+.promotion-options span { display:block; font-size:2.4rem; line-height:1.2 }

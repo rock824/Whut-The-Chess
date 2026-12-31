@@ -141,6 +141,29 @@ try {
   assert.equal(await page.locator("#missionProgress").innerText(),"2 / 3");
   await play(60,62);
   assert.equal(await xp(),earned,"undo and replay cannot duplicate mission or move XP");
+  await page.locator("#newGameButton").click();
+  await play(55,39);
+  await play(39,31);
+  await play(31,23);
+  await play(23,14);
+  const pawn = page.locator('#playBoard [data-index="14"]');
+  const corner = page.locator('#playBoard [data-index="7"]');
+  await pawn.click();
+  await corner.focus();
+  await page.keyboard.press("Enter");
+  assert.ok(await page.locator("#promotion").isVisible());
+  const beforePromotion = await xp();
+  await page.keyboard.press("Escape");
+  assert.equal(await xp(),beforePromotion);
+  assert.match(await pawn.getAttribute("aria-label"),/white pawn/);
+  await corner.click();
+  await page.getByRole("button",{name:"Knight",exact:true}).click();
+  await page.waitForFunction(() => !document.querySelector("#undoButton").disabled);
+  assert.match(await corner.getAttribute("aria-label"),/white knight/);
+  assert.match(await page.locator("#moveLog").innerText(),/= knight/);
+  await page.locator("#undoButton").click();
+  assert.match(await pawn.getAttribute("aria-label"),/white pawn/);
+  assert.match(await corner.getAttribute("aria-label"),/black rook/);
   await page.locator('.nav-tab[data-view-target="openings"]').click();
   const strategies = await page.evaluate(() => {
     const board = () => [...document.querySelectorAll("#openingBoard .square")]

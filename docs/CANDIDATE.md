@@ -14,5 +14,5 @@ Serve the unpacked directory over HTTP. The build preserves config.js and its ex
 - Check both themes, all piece styles, keyboard-only play, NVDA, VoiceOver, zoom, touch accuracy and motion comfort on real devices. Listen for audio overlap, delayed cues and mute behavior.
 - Recruit five new learners and five returning players. Record first move time, unassisted lesson recall, puzzle retries, bot fairness and feedback on the coach. Collect no account credentials or personal images.
 - The 100 KiB compressed payload ceiling and five-second per-tier three-position test are regression limits. Mobile frame rate and difficulty ratings need separate measurements.
-- Learning mode auto-adjudicates threefold repetition and the fifty-move threshold. Play auto-promotes to queen. The fixed-depth bot does not model prior repetition history in speculative lines.
+- Learning mode auto-adjudicates threefold repetition and the fifty-move threshold. Players choose a queen, rook, bishop or knight on promotion. The fixed-depth bot does not model prior repetition history in speculative lines.
 - Verify licensing, privacy, account recovery, sync conflicts, capacity and restore procedures in staging. Retain the last approved frontend archive and compatible API revision. Roll back the frontend independently if a regression appears. Preserve the API rate limits.

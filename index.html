@@ -31,6 +31,18 @@
     </div>
   </header>
 
+  <dialog id="promotion" class="match-dialog" aria-labelledby="promotionTitle" aria-describedby="promotionAdvice">
+    <span class="eyebrow">PAWN PROMOTION</span>
+    <h2 id="promotionTitle">Choose a piece</h2>
+    <p id="promotionAdvice">A queen has the most reach. A knight can jump, and a rook or bishop may avoid stalemate.</p>
+    <div class="promotion-options">
+      <button type="button" value="Q" autofocus><span aria-hidden="true">♕</span>Queen</button>
+      <button type="button" value="R"><span aria-hidden="true">♖</span>Rook</button>
+      <button type="button" value="B"><span aria-hidden="true">♗</span>Bishop</button>
+      <button type="button" value="N"><span aria-hidden="true">♘</span>Knight</button>
+    </div>
+    <button class="action wide" id="cancelPromotion">Cancel</button>
+  </dialog>
   <main>
     <section class="view active" id="view-play" aria-labelledby="playTitle">
       <div class="play-layout">
