@@ -185,3 +185,10 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
 @keyframes whit-sparta-fall{0%,39%{transform:translate(0,0) rotate(0);opacity:1}65%{transform:translate(80px,105px) rotate(65deg) scale(.7);opacity:1}85%,100%{transform:translate(100px,210px) rotate(135deg) scale(.2);opacity:0}}
 @keyframes whit-sparta-text{0%,20%,85%,100%{opacity:0;transform:scale(.85)}32%,75%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.whit-sparta-active,.whit-sparta-active .whit-sparta-coach,.whit-sparta-active .whit-sparta-piece,.whit-sparta-active .whit-sparta-quote{animation:none}.whit-sparta-active{opacity:1}}
+
+/* Release hardening: Coach Whit stays out of the board's way until requested. */
+.whit-coach[hidden]{display:none!important}
+.whit-coach-toggle{position:fixed;right:16px;bottom:16px;z-index:61;background:#45339c;color:#fff;border:2px solid #fff;border-radius:999px;padding:11px 17px;font-weight:800;box-shadow:0 5px 18px #17152c44;cursor:pointer}
+.whit-coach:not([hidden])+.whit-toasty{pointer-events:none}
+.whit-coach:not([hidden]){bottom:70px}
+@media(max-width:650px){.whit-coach-toggle{position:fixed;bottom:12px;right:12px}.whit-coach:not([hidden]){position:fixed;right:12px;bottom:64px;width:min(340px,calc(100vw - 24px));margin:0}}
