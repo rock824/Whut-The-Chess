@@ -394,3 +394,12 @@ html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-car
 #historyList button,#training,#drillReview { margin-bottom:10px; white-space:normal }
 #training[hidden],#keyReview[hidden] { display:none }
 #historyList button + button { color:var(--ink); background:var(--paper); border:1px solid var(--muted) }
+
+#victory:not([hidden]) { display:flex; align-items:center; gap:12px; border-radius:18px; margin-bottom:12px; padding:14px; color:white; background:linear-gradient(115deg,#251842,#53339b) }
+#victory svg { flex:none }
+#victory strong { display:block; font-size:1.1rem; color:#ffe185 }
+#victory span { font-weight:700; font-size:.9rem }
+@media (prefers-reduced-motion:no-preference) {
+  #victory svg { animation:liftCup .65s ease-out }
+  @keyframes liftCup { 0% { transform:translateY(10px) scale(.7) } 60% { transform:translateY(-4px) rotate(-9deg) } }
+}

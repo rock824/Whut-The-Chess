@@ -12,17 +12,27 @@ Serve the unpacked directory over HTTP. The build preserves config.js and its ex
 
 Use a secure origin or localhost. After an online visit the worker caches 16 exact static URLs in its installation directory. Account requests, links with query parameters and external fonts stay outside that cache. After changing a cached file run `npm run offline:refresh` and commit sw.js with the change. Close old game tabs to activate a waiting update.
 
-Daily Mate rotates 14 positions at midnight UTC. Each day awards 15 XP once per progress record. Missed tactics remain due until solved, then return on a later date. Six badges derive from existing progress. The browser clock and saves are player-controlled. Avoid using these rewards for prizes or competitive rankings.
+Daily Mate rotates 14 positions at midnight UTC. Each day awards 15 XP once per progress record. Missed tactics remain due until solved, then return on a later date. Eleven badges track learning and match milestones. The browser clock and saves are player-controlled. Avoid using these rewards for prizes or competitive rankings.
 
 Session recovery compares pending edits against the last known server timestamp. When both versions changed, choose a whole save in the profile. Concurrent writes on multiple devices can still race. Sign-out returns to the guest slot and retains progress in local browser storage for recovery. Use separate browser profiles on shared devices.
 
 ## Match and learning checks
 
-The latest game resumes on the same browser in separate guest and account slots. New game replaces that slot. Match history stays local. Finishing counts once even after undo. Review compares White's move with a two-ply suggestion. The percentage counts moves losing less than one pawn in that estimate. It is a teaching aid with a short search horizon.
+The latest game resumes on the same browser in separate guest and account slots. New game replaces that slot. Match history stays local. Finishing counts once even after undo. Review compares the player's move with a two-ply suggestion. The percentage counts moves losing less than one pawn in that estimate. It is a teaching aid with a short search horizon.
 
 Adaptive starts at Knight. Two consecutive wins or losses in adaptive games at the same tier adjust the next match one step within the five levels. Test fixed and mixed settings separately. Check the ten-result history, streak and win rate after reload. Browse the 248 tactics by theme and verify progress across levels.
 
 See the [WVFS review](WVFS_AUDIT.md) for automated coverage and manual gates.
+
+## Side, clock and game history
+
+Open Next game settings, choose White or Black and start a new match. White moves first. Flip board changes the view independently. Keyboard navigation follows the displayed orientation. Lessons and puzzles keep their authored view. Existing local games default to White.
+
+Untimed play is the default. Custom practice clocks allow 1–90 minutes per side with 0–60 seconds added per move. Timed matches start immediately, use the device clock and continue across backgrounding or reloading. Undo and live review are disabled for timed matches. Hints remain available. Background tabs can throttle the opponent. Timeout uses a material check for a bare king or a lone minor against a bare king. Rare positions that cannot lead to mate are not exhaustively adjudicated. Use these clocks for practice only.
+
+Game history retains up to 20 finished games with moves in the current local slot, separate for guests and each account. Replaying or exporting a game does not replace the active match. Clearing the visible move log leaves the game and history intact. Browser storage is local and may be cleared or unavailable. Use separate browser profiles on shared devices.
+
+Coach Whit uses the largest estimated loss of at least a pawn in each game to select one practice position. The most common theme with an unfinished drill gets priority. Compare your move to the two-ply suggestion and review the line. Drills award no XP. Win counts by color and timed wins start with this version.
 
 ## Review and export
 

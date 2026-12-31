@@ -53,3 +53,6 @@ assert.equal(remaining(clock,"w",62000),0);
 assert.equal(makeClock(0,1),null);
 assert.equal(flagResult(game,"b").winner,"w");
 assert.match(exportPGN(game,"b",flagResult(game,"b")),/time forfeit/);
+
+const both = recordResult(recordResult(null,win,[0],0,false),mate.status(),[0],0,false,"b",true);
+assert.deepEqual([both.whiteWins,both.blackWins,both.timedWins],[1,1,1]);

@@ -63,13 +63,18 @@ export function nextTier(index, results) {
   return index;
 }
 
-export function recordResult(previous, status, grades, tier, adaptive, side = "w") {
+export function recordResult(previous, status, grades, tier, adaptive, side = "w", timed = false) {
   const stats = { win:0, loss:0, draw:0, streak:0, best:0, accurate:0, moves:0,
     tier:2, recent:[], ...previous };
   const outcome = !status.winner ? "draw" : status.winner === side ? "win" : "loss";
   const accurate = grades.filter(loss => loss < 100).length;
   const accuracy = grades.length ? Math.round(100 * accurate / grades.length) : 0;
   stats[outcome]++;
+  if (outcome === "win") {
+    const key = side === "w" ? "whiteWins" : "blackWins";
+    stats[key] = (stats[key] || 0) + 1;
+    if (timed) stats.timedWins = (stats.timedWins || 0) + 1;
+  }
   stats.streak = outcome === "win" ? stats.streak + 1 : 0;
   stats.best = Math.max(stats.best, stats.streak);
   stats.moves += grades.length;

@@ -412,6 +412,7 @@ function showToast(message) {
 function celebrate() {
   cheerSound();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  clearTimeout(celebrate.timer);
   const colors = ["#7258e8", "#ff6b6b", "#ffc947", "#48c9a6", "#5c9df5"];
   const cheers = ["YAY!", "AWESOME!", "YOU DID IT!", "HOORAY!", "NICE MOVE!"];
   const wrap = $("#confetti"); wrap.innerHTML = "";
@@ -422,7 +423,7 @@ function celebrate() {
     bit.style.setProperty("--drift", `${Math.random() * 220 - 110}px`); bit.style.animationDelay = `${Math.random() * .35}s`;
     wrap.append(bit);
   }
-  setTimeout(() => wrap.innerHTML = "", 2200);
+  celebrate.timer = setTimeout(() => wrap.innerHTML = "", 2200);
 }
 
 function volume() {
@@ -920,7 +921,27 @@ function keyPly() {
   const worst = Math.max(...grades);
   return firstPly(playerSide) + 2 * (worst >= 100 ? grades.indexOf(worst) : Math.max(0, grades.length - 1));
 }
+function victoryBadges(stats) {
+  return [
+    ["First victory", "Win a game", stats?.win >= 1],
+    ["Both sides", "Win as White and Black", !!(stats?.whiteWins && stats?.blackWins)],
+    ["Hat trick", "Win three games in a row", stats?.best >= 3],
+    ["Beat the clock", "Win a timed game", stats?.timedWins >= 1],
+    ["Club champion", "Reach ten wins", stats?.win >= 10]
+  ];
+}
+function showVictory(status) {
+  const banner = $("#victory");
+  const won = status.over && status.winner === playerSide;
+  banner.hidden = !won;
+  if (!won) return;
+  $("#victoryTitle").textContent = (status.type === "timeout" ? "Time victory" : "Checkmate") +
+    " · " + (playerSide === "w" ? "White" : "Black") + " wins";
+  $("#victoryDetail").textContent = unlocked.length ? "Earned · " + unlocked.join(" · ") :
+    "You won in " + grades.length + (grades.length === 1 ? " move." : " moves.");
+}
 function updateRecap(status) {
+  showVictory(status);
   $("#recap").hidden = !status.over;
   if (!status.over) return;
   $("#keyReview").hidden = !grades.length;
@@ -1017,7 +1038,7 @@ function renderHistory() {
   const pick = drills.filter(e=>!e.solved).sort((a,b)=>counts[b.theme]-counts[a.theme])[0];
   $("#training").hidden = !pick;
   $("#training").onclick = pick ? () => openEntry(pick,true) : null;
-  $("#training").textContent = pick ? "Practice · " + themes[pick.theme] + " (" + counts[pick.theme] + " games)" : "";
+  $("#training").textContent = pick ? "Practice · " + themes[pick.theme] + " (" + counts[pick.theme] + (counts[pick.theme] === 1 ? " game)" : " games)") : "";
   for (const entry of library) {
     const item = document.createElement("li");
     const replay = document.createElement("button");
@@ -1038,13 +1059,13 @@ function renderHistory() {
 
 let lastWritten = "";
 let suspendSave = false;
-let recorded = false;
+let recorded = false, unlocked = [];
 
 function writeMatch() {
   if (suspendSave || !activeSlot) return;
   const data = JSON.stringify({
     version:1, clock, playerSide, flipped, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
-    grades, activeTier, changedLevel, credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
+    grades, activeTier, changedLevel, credits:[...creditedMoves], winAwarded, missionAwarded, recorded, unlocked,
     streak:whitCaptureStreak, visible:moveStory.length
   });
   if (data === lastWritten) return;
@@ -1095,6 +1116,7 @@ function openMatch() {
         gameXP = creditedMoves.size;
         winAwarded = data.winAwarded === true;
         missionAwarded = data.missionAwarded === true;
+        unlocked = victoryBadges(state.skills.matches).map(b=>b[0]).filter(name=>Array.isArray(data.unlocked) && data.unlocked.includes(name));
         recorded = data.recorded === true || playGame.status().over;
         whitCaptureStreak = Number.isInteger(data.streak) ? data.streak : 0;
         const moves = line(playGame);
@@ -1120,6 +1142,8 @@ function openMatch() {
 function renderPlay() {
   renderBoard($("#playBoard"), playGame.board, { selected: playSelected, legal: playLegal, hint: playHint, lastMove: playGame.lastMove, onClick: playClick });
   const status = matchStatus();
+  $("#playTitle").textContent = status.over ? "Game complete" : botThinking ? "Coach Whit’s move" : "Your move, champion.";
+  $("#playSide").textContent = "COACH MATCH · YOU PLAY " + (playerSide === "b" ? "BLACK" : "WHITE");
   showClock();
   const turnLabel = $("#turnLabel"), turnDot = $("#turnDot");
   if (status.over) { turnLabel.textContent = timeoutResult ? (!status.winner ? "Draw on time" : status.winner === playerSide ? "You won on time" : "Coach wins on time") : status.type === "checkmate" ? (status.winner === playerSide ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
@@ -1345,7 +1369,10 @@ $("#reviewClose").onclick = () => $("#reviewDialog").close();
 function renderMoveLog() {
   const log = $("#moveLog");
   if (!moveStory.length) { log.innerHTML = '<p class="empty-log">Your moves will appear here.</p>'; return; }
-  log.innerHTML = moveStory.map((move, i) => `<span><b class="move-number">${Math.floor(i / 2) + 1}${i % 2 ? "…" : "."}</b> ${move.text}</span>`).join("");
+  log.innerHTML = moveStory.map((move, offset) => {
+    const i = playGame.history.length - moveStory.length + offset;
+    return `<span><b class="move-number">${Math.floor(i / 2) + 1}${i % 2 ? "…" : "."}</b> ${move.text}</span>`;
+  }).join("");
   log.scrollTop = log.scrollHeight;
 }
 
@@ -1353,13 +1380,16 @@ function finishGame(status) {
   if (!recorded) {
     recorded = true;
     rememberGame(status);
+    const previous = victoryBadges(state.skills.matches);
     state.skills.matches = recordResult(state.skills.matches, status, grades, effectiveTier(),
-      $("#difficultySelect").value === "adaptive" && !changedLevel, playerSide);
+      $("#difficultySelect").value === "adaptive" && !changedLevel, playerSide, !!clock);
+    unlocked = victoryBadges(state.skills.matches).filter((b,i)=>b[2] && !previous[i][2]).map(b=>b[0]);
+    renderPractice();
     saveProgress();
   }
   if (status.type === "timeout") {
     setCoach("⏱", "Time’s up", status.reason);
-    if (status.winner === playerSide) celebrate();
+    if (status.winner === playerSide) { celebrate(); sound("success"); }
     return;
   }
   if (status.type === "checkmate" && status.winner === playerSide) { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
@@ -1438,6 +1468,7 @@ function resetMatch() {
   playerSide = $("#sideChoice").value = "w";
   flipped = false;
   recorded = false;
+  unlocked = [];
   grades = [];
   activeTier = state.skills.matches?.tier ?? 2;
   changedLevel = false;
@@ -1557,6 +1588,7 @@ function renderPractice() {
     : state.puzzles.length + " of " + puzzles.length + " tactics solved";
   $("#practiceStart").textContent = count ? "Review" : "Practice";
   const badges = [
+    ...victoryBadges(state.skills.matches),
     ["First steps", "Pass a piece lesson", state.lessons.some(i => i < lessons.length)],
     ["Piece expert", "Pass all six piece lessons", lessons.every((_,i) => state.lessons.includes(i))],
     ["Pattern spotter", "Solve three different tactics", state.puzzles.length >= 3],

@@ -369,6 +369,7 @@ try {
       await page.locator('#playBoard [data-index="13"]').click();
       assert.match(await page.locator("#matchResult").innerText(),/You won/);
       assert.equal((await stats()).win,turn+1);
+      if (!turn) assert.match(await page.innerText("#victoryDetail"),/First victory/);
       if (!turn) {
         await page.locator("#keyReview").click();
         assert.ok(await page.locator("#insightReason").isVisible());
@@ -415,7 +416,24 @@ try {
   assert.equal(await page.locator("#moveLog .move-number").count(),1);
   assert.equal(await page.innerText("#turnLabel"),"Your turn");
   console.log("Black opening, rotation, keyboard, restore, analysis and undo passed.");
-  await page.evaluate(()=>sessionStorage.removeItem("testDay"));
+  await page.evaluate(()=>{
+    sessionStorage.removeItem("testDay");
+    const key = "whit:match:1:guest";
+    const save=JSON.parse(localStorage.getItem(key));
+    save.moves=["f2f3","e7e5","g2g4"];
+    save.grades=[];
+    save.visible=3;
+    localStorage.setItem(key,JSON.stringify(save));
+  });
+  await page.reload({waitUntil:"networkidle"});
+  await page.click('#playBoard [data-index="3"]');
+  await page.click('#playBoard [data-index="39"]');
+  assert.match(await page.innerText("#victoryTitle"),/Black wins/);
+  if (engine === chromium) assert.match(await page.innerText("#victoryDetail"),/Both sides/);
+  await page.click("#keyReview");
+  assert.match(await page.innerText("#insightReason"),/Checkmate/);
+  await page.click("#reviewClose");
+  console.log("Black checkmate, personalized analysis and victory badges passed.");
   await page.click(".setup summary");
   await page.selectOption("#sideChoice","w");
   await page.selectOption("#timeMode","on");
@@ -439,7 +457,7 @@ try {
   assert.match(await page.innerText("#turnLabel"),/time/);
   assert.ok(await page.isEnabled("#reviewButton"));
   console.log("Timed increment, expiration, persistence and review passed.");
-  assert.equal(await page.locator("#historyList li").count(),engine === chromium ? 3 : 1);
+  assert.equal(await page.locator("#historyList li").count(),engine === chromium ? 4 : 2);
   await page.click("#historyTitle");
   await page.locator("#historyList li button").first().click();
   assert.match(await page.innerText("#reviewStatus"),/2 of 2/);
