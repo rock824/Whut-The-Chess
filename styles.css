@@ -149,50 +149,18 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
 
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 
-/* Coach Whit: placeholder-only UI; personal likeness assets remain outside GitHub. */
-.whit-coach{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;gap:12px;align-items:center;width:min(340px,calc(100vw - 32px));padding:13px;border:2px solid #6b54bb;border-radius:18px;background:#fff;color:#241c43;box-shadow:0 10px 30px #17152c30}
-.whit-coach-avatar{font-size:2.2rem;background:#eee9ff;border-radius:14px;padding:8px}
-.whit-coach-copy{min-width:0}.whit-coach-copy strong{font-size:.95rem}.whit-coach-copy p{font-size:.82rem;line-height:1.4;margin:4px 0 8px}
-.whit-coach-actions{display:flex;gap:8px;flex-wrap:wrap}.whit-coach-actions button{border:0;border-radius:9px;padding:7px 10px;background:#6650b5;color:white;font-weight:700;cursor:pointer}
-.whit-toasty{position:fixed;right:0;bottom:8%;z-index:100;pointer-events:none;transform:translateX(120%);opacity:0;display:flex;align-items:end;gap:5px}
-.whit-toasty-figure{font-size:clamp(5rem,15vw,9rem);line-height:1}.whit-toasty-caption{font-size:clamp(1rem,4vw,2rem);font-weight:1000;color:#ffc947;text-shadow:2px 3px #17152c}
-.whit-toasty-active{animation:whit-pop 1.45s ease-in-out both}
-@keyframes whit-pop{0%{transform:translateX(120%);opacity:0}18%,75%{transform:translateX(0);opacity:1}100%{transform:translateX(120%);opacity:0}}
-@media(max-width:650px){.whit-coach{position:relative;right:auto;bottom:auto;margin:12px auto;width:calc(100% - 24px)}}
-@media(prefers-reduced-motion:reduce){.whit-toasty-active{animation:none;transform:translateX(0);opacity:1}}
-
-/* Arcade shark gag: placeholder art until private Coach Whit asset service is ready. */
-.whit-shark .whit-toasty-figure{animation:whit-shark-swoop 1.45s ease-in both}
-.whit-shark .whit-toasty-caption{font-size:clamp(3rem,10vw,6rem);animation:whit-shark-bite 1.45s ease-in both}
-@keyframes whit-shark-swoop{0%,30%{transform:translateX(0) rotate(0)}70%,100%{transform:translateX(-110vw) rotate(-20deg)}}
-@keyframes whit-shark-bite{0%,30%{transform:translateX(30vw) rotate(-15deg)}50%{transform:translateX(0) rotate(0)}100%{transform:translateX(-110vw) rotate(-20deg)}}
-@media(prefers-reduced-motion:reduce){.whit-shark .whit-toasty-figure,.whit-shark .whit-toasty-caption{animation:none}}
-
-/* Sparta homage: original chess scene, placeholder Coach Whit figure only. */
-.whit-sparta{position:fixed;inset:0;z-index:110;pointer-events:none;opacity:0;visibility:hidden;background:#100e20b8;display:grid;place-items:center}
-.whit-sparta-active{visibility:visible;animation:whit-sparta-show 2.3s both}
-.whit-sparta-stage{position:relative;width:min(580px,96vw);height:min(420px,72vh);overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 15%,#705b55,#211c2d 70%);border:5px solid #a38762}
-.whit-sparta-hole{position:absolute;bottom:7%;left:39%;width:42%;height:19%;border-radius:50%;background:radial-gradient(ellipse,#000 40%,#24140e 70%,#9d7549 85%);transform:rotate(-8deg)}
-.whit-sparta-coach{position:absolute;left:16%;bottom:22%;font-size:clamp(5rem,18vw,9rem);z-index:3;transform-origin:bottom center}
-.whit-sparta-coach-body{display:block}
-.whit-sparta-piece{position:absolute;left:51%;bottom:35%;font-size:clamp(4rem,13vw,7rem);z-index:4;color:#f7c86b;text-shadow:2px 5px 5px #000}
-.whit-sparta-quote{position:absolute;top:9%;left:0;width:100%;text-align:center;font-size:clamp(1.3rem,5vw,2.8rem);color:#ffe1a0;text-shadow:2px 4px #251719;letter-spacing:.08em;z-index:5}
-.whit-sparta-active .whit-sparta-coach{animation:whit-sparta-kick 2.3s ease-in-out both}
-.whit-sparta-active .whit-sparta-piece{animation:whit-sparta-fall 2.3s ease-in both}
-.whit-sparta-active .whit-sparta-quote{animation:whit-sparta-text 2.3s both}
-@keyframes whit-sparta-show{0%,100%{opacity:0}12%,83%{opacity:1}}
-@keyframes whit-sparta-kick{0%,22%,75%,100%{transform:rotate(0)}36%{transform:rotate(-18deg)}49%{transform:rotate(12deg)}}
-@keyframes whit-sparta-fall{0%,39%{transform:translate(0,0) rotate(0);opacity:1}65%{transform:translate(80px,105px) rotate(65deg) scale(.7);opacity:1}85%,100%{transform:translate(100px,210px) rotate(135deg) scale(.2);opacity:0}}
-@keyframes whit-sparta-text{0%,20%,85%,100%{opacity:0;transform:scale(.85)}32%,75%{opacity:1;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.whit-sparta-active,.whit-sparta-active .whit-sparta-coach,.whit-sparta-active .whit-sparta-piece,.whit-sparta-active .whit-sparta-quote{animation:none}.whit-sparta-active{opacity:1}}
-
-/* Release hardening: Coach Whit stays out of the board's way until requested. */
-.whit-coach[hidden]{display:none!important}
-.whit-coach-toggle{position:fixed;right:16px;bottom:16px;z-index:61;background:#45339c;color:#fff;border:2px solid #fff;border-radius:999px;padding:11px 17px;font-weight:800;box-shadow:0 5px 18px #17152c44;cursor:pointer}
-.whit-coach:not([hidden])+.whit-toasty{pointer-events:none}
-.whit-coach:not([hidden]){bottom:70px}
-@media(max-width:650px){.whit-coach-toggle{position:fixed;bottom:12px;right:12px}.whit-coach:not([hidden]){position:fixed;right:12px;bottom:64px;width:min(340px,calc(100vw - 24px));margin:0}}
-
+/* Coach Whit shares the page flow so controls cannot cover a square. */
+.whit-strip { max-width:1240px; padding:10px 16px 0; margin:auto; display:flex; align-items:start; gap:10px; justify-content:flex-end; flex-wrap:wrap }
+.whit-coach-toggle,.whit-coach-actions button { background:#493397; color:white; border:0; font-weight:750; padding:10px 16px; min-height:44px; border-radius:18px; cursor:pointer }
+.whit-coach:not([hidden]) { display:flex; gap:12px; padding:14px; max-width:540px; background:var(--paper); border:2px solid #9482ef; border-radius:22px }
+.whit-coach-copy p { margin:6px 0 12px; line-height:1.4 }
+.whit-coach-actions { display:flex; gap:10px; flex-wrap:wrap }
+.whit-coach-actions button:disabled { opacity:.6; cursor:default }
+.whit-toasty { display:none; pointer-events:none; position:fixed; z-index:90; top:12px; right:12px; background:#281e51; color:#ffe786; padding:6px 18px 6px 6px; border-radius:40px; box-shadow:0 8px 26px #20134744 }
+.whit-toasty-active { display:flex; align-items:center; gap:10px; animation:salute 1.65s both }
+.whit-toasty-active img { animation:nod .55s ease-out }
+@keyframes salute { 0%,100% { opacity:0; transform:translateY(-25%) } 16%,82% { opacity:1; transform:none } }
+@keyframes nod { 0% { transform:rotate(-25deg) scale(.7) } 55% { transform:rotate(8deg) scale(1.08) } }
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #playBoard .square:focus-visible{outline:4px solid #ffcc35;outline-offset:-5px;z-index:5;box-shadow:inset 0 0 0 2px #17152c}
 
