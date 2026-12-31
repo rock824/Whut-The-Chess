@@ -1,3 +1,4 @@
+import { testSync } from "./sync.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -263,6 +264,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#moveLog .move-number").length === 2);
     await page.context().setOffline(false);
     console.log("Offline reload, cache allowlist and coach reply passed");
+    await testSync(browser,url,assert);
   }
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});

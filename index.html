@@ -232,6 +232,13 @@
       <span class="eyebrow">PLAYER PROFILE</span>
       <h2 id="profileTitle">Save progress everywhere</h2>
       <p class="profile-copy">Use your invited username and six-digit PIN. Your PIN is protected by HTTPS and never saved in this browser.</p>
+      <section id="saveConflict" hidden>
+        <h3>Choose which progress to keep</h3>
+        <p id="saveComparison"></p>
+        <p>The selected save will replace the other one.</p>
+        <button class="action" id="keepLocal" type="button">Keep device save</button>
+        <button class="action" id="keepCloud" type="button">Keep cloud save</button>
+      </section>
       <div class="profile-status" id="profileStatus"><span>●</span><p>Playing locally. Progress is saved on this device.</p></div>
       <form id="loginForm" class="profile-form">
         <label>Username<input id="loginUsername" name="username" autocomplete="username" minlength="3" maxlength="24" required></label>

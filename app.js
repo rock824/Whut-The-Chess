@@ -175,8 +175,36 @@ function pieceSymbol(piece) {
 const API_BASE = (window.WHIT_CHESS_CONFIG?.apiBase || "").replace(/\/$/, "");
 let syncTimer;
 
+let saveRevision = 0;
+let sessionEpoch = 0;
+let syncTail = Promise.resolve();
+let conflict = null;
+let account = { owner: null, base: null, dirty: false };
+const progressKey = "whutTheChessProgress";
+
+function readSave(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
+}
+
+function persistProgress() {
+  const data = JSON.stringify({ ...progressSnapshot(), account });
+  saveLocal(progressKey, data);
+  if (account.owner) saveLocal(progressKey + ":" + account.owner, data);
+}
+
 function loadProgress() {
-  try { Object.assign(state, JSON.parse(localStorage.getItem("whutTheChessProgress") || "{}")); } catch { /* start clean */ }
+  const local = readSave(progressKey);
+  if (local) {
+    for (const key of Object.keys(progressSnapshot())) {
+      if (local[key] != null) state[key] = local[key];
+    }
+    if (local.account?.owner) account = local.account;
+  }
+  if (updateVisit()) persistProgress();
+  updateProgressUI();
+}
+
+function updateVisit() {
   const today = new Date().toISOString().slice(0, 10);
   if (state.lastVisit !== today) {
     if (state.lastVisit) {
@@ -184,18 +212,19 @@ function loadProgress() {
       state.streak = days === 1 ? (state.streak || 0) + 1 : 1;
     }
     state.lastVisit = today;
-    saveProgress();
+    return true;
   }
-  updateProgressUI();
+  return false;
 }
 
 function saveProgress() {
   state.updatedAt = new Date().toISOString();
-  const progress = progressSnapshot();
-  saveLocal("whutTheChessProgress", JSON.stringify(progress));
-  if (state.player) {
+  saveRevision++;
+  account.dirty = true;
+  persistProgress();
+  if (state.player && !conflict) {
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncProgress(progress), 650);
+    syncTimer = setTimeout(syncProgress, 650);
   }
 }
 
@@ -215,17 +244,87 @@ async function apiRequest(path, options = {}) {
   return payload;
 }
 
-async function syncProgress(progress = progressSnapshot()) {
-  try {
-    const result = await apiRequest("/api/progress", { method: "PUT", body: JSON.stringify(progress) });
-    if (result?.progress) applyRemoteProgress(result.progress, false);
-    setProfileStatus(true, `Signed in as ${state.player.username}. Progress synced.`);
-  } catch {
-    setProfileStatus(false, "You're still signed in, but sync is temporarily unavailable. Local progress is safe.");
-  }
+function syncProgress() {
+  const epoch = sessionEpoch;
+  const revision = saveRevision;
+  const body = JSON.stringify(progressSnapshot());
+  syncTail = syncTail.then(async () => {
+    if (!state.player || epoch !== sessionEpoch || conflict || !navigator.onLine || revision !== saveRevision) return;
+    try {
+      const result = await apiRequest("/api/progress", { method: "PUT", body });
+      if (epoch !== sessionEpoch || !state.player) return;
+      // The server only normalizes the arrays and stamps the save. Never copy
+      // a response over newer local moves, lesson focus or an open profile form.
+      account.base = result.progress.updatedAt;
+      account.dirty = revision !== saveRevision;
+      persistProgress();
+      if (!account.dirty) syncMessage(true, "Progress synced.");
+    } catch {
+      if (epoch === sessionEpoch) syncMessage(false, "Sync unavailable. Your game can continue here.");
+    }
+  });
+  return syncTail;
 }
 
-function applyRemoteProgress(progress, persist = true) {
+function syncMessage(online, message) {
+  $("#profileStatus").classList.toggle("online", online);
+  $("#profileStatus p").textContent = message;
+}
+
+function resetSession() {
+  clearTimeout(syncTimer);
+  sessionEpoch++;
+  state.player = null;
+  conflict = null;
+  $("#saveConflict").hidden = true;
+}
+
+function connectPlayer(session, explicit = false) {
+  resetSession();
+  state.player = session.player;
+  const owner = session.player.id;
+  const remote = session.progress || {};
+  const saved = account.owner === owner ? { ...progressSnapshot(), account } : readSave(progressKey + ":" + owner);
+  const pending = saved?.account?.owner === owner && saved.account.dirty;
+  const importGuest = explicit && !account.owner && state.xp > (remote.xp || 0) && !saved;
+  account = { owner, base: remote.updatedAt ?? null, dirty: Boolean(pending || importGuest) };
+  const local = pending ? saved : progressSnapshot();
+  applyRemoteProgress(account.dirty ? local : remote);
+  if (pending && (saved.account.base ?? null) !== account.base) {
+    account.base = saved.account.base;
+    persistProgress();
+    conflict = remote;
+    $("#saveConflict").hidden = false;
+    $("#saveComparison").textContent = "Device " + state.xp + " XP · Cloud " + remote.xp + " XP";
+    setProfileStatus(false, "Both saves changed. Choose a save before syncing.");
+    showToast("Two saves found. Open your profile to choose.");
+    return;
+  }
+  setProfileStatus(true, account.dirty ? "Syncing progress…" : "Signed in as " + state.player.username);
+  if (updateVisit()) {
+    saveProgress();
+    updateProgressUI();
+  } else if (account.dirty) return syncProgress();
+}
+
+$("#keepLocal").onclick = () => {
+  if (!conflict) return;
+  account.base = conflict.updatedAt;
+  conflict = null;
+  $("#saveConflict").hidden = true;
+  saveProgress();
+};
+$("#keepCloud").onclick = () => {
+  if (!conflict) return;
+  account.base = conflict.updatedAt;
+  account.dirty = false;
+  applyRemoteProgress(conflict);
+  conflict = null;
+  $("#saveConflict").hidden = true;
+  syncMessage(true, "Cloud progress restored.");
+};
+
+function applyRemoteProgress(progress) {
   if (!progress) return;
   ["xp", "streak", "lastVisit", "soundEnabled", "updatedAt"].forEach(key => {
     if (progress[key] !== undefined && progress[key] !== null) state[key] = progress[key];
@@ -233,7 +332,7 @@ function applyRemoteProgress(progress, persist = true) {
   state.lessons = Array.isArray(progress.lessons) ? progress.lessons : state.lessons;
   state.puzzles = Array.isArray(progress.puzzles) ? progress.puzzles : state.puzzles;
   state.skills = progress.skills && typeof progress.skills === "object" ? progress.skills : state.skills;
-  if (persist) saveLocal("whutTheChessProgress", JSON.stringify(progressSnapshot()));
+  persistProgress();
   updateProgressUI(); renderLessons(); renderChallenge(); updateSoundButton();
 }
 
@@ -344,14 +443,14 @@ function renderProfileEditor() {
 }
 
 async function restoreRemoteSession() {
+  const epoch = sessionEpoch;
   try {
     const session = await apiRequest("/api/me");
-    state.player = session.player;
-    applyRemoteProgress(session.progress);
-    setProfileStatus(true, `Signed in as ${state.player.username}. Progress synced.`);
+    if (epoch === sessionEpoch) await connectPlayer(session);
   } catch {
-    state.player = null;
-    setProfileStatus(false, "Playing locally. Progress is saved on this device.");
+    if (epoch !== sessionEpoch) return;
+    resetSession();
+    setProfileStatus(false, "Playing locally. Account sync is unavailable.");
   }
 }
 
@@ -366,13 +465,7 @@ async function submitProfileForm(event, mode) {
   submit.disabled = true; submit.textContent = mode === "register" ? "Creating player…" : "Signing in…";
   try {
     const result = await apiRequest(`/auth/${mode}`, { method: "POST", body: JSON.stringify(body) });
-    state.player = result.player;
-    const local = progressSnapshot();
-    const remote = result.progress || {};
-    const merged = (remote.xp || 0) >= (local.xp || 0) ? remote : local;
-    applyRemoteProgress(merged);
-    await syncProgress(progressSnapshot());
-    setProfileStatus(true, `Signed in as ${state.player.username}. Progress synced.`);
+    await connectPlayer(result, true);
     form.reset(); showToast(`Welcome, ${state.player.username}!`); sound("success");
   } catch (error) {
     setProfileStatus(false, error.message);
@@ -430,7 +523,7 @@ async function resetPin(event) {
   try {
     const result = await apiRequest("/auth/reset-pin", { method: "POST", body: JSON.stringify({ token: activeResetToken, pin }) });
     activeResetToken = null; history.replaceState(null, "", `${location.pathname}${location.search}`); form.hidden = true; form.reset();
-    state.player = null; setProfileStatus(false, result.message); $("#loginForm").hidden = false; showToast("PIN updated"); sound("success");
+    resetSession(); setProfileStatus(false, result.message); $("#loginForm").hidden = false; showToast("PIN updated"); sound("success");
   } catch (error) { showResetPinPanel(error.message); sound("error"); }
   finally { submit.disabled = false; submit.textContent = "Update PIN"; }
 }
@@ -467,8 +560,28 @@ $("#resendVerification").addEventListener("click", async event => {
   finally { button.disabled = false; }
 });
 $("#signoutButton").addEventListener("click", async () => {
-  try { await apiRequest("/auth/logout", { method: "POST" }); } catch { /* local sign-out still completes */ }
-  state.player = null; setProfileStatus(false, "Signed out. Progress remains saved on this device."); showToast("Signed out");
+  resetSession();
+  // Keep unsent account edits in their owner-specific save and start a guest game.
+  account = { owner: null, base: null, dirty: false };
+  state.sessionScore = 0;
+  applyRemoteProgress({ xp:0, lessons:[], puzzles:[], skills:{}, streak:1,
+    lastVisit:new Date().toISOString().slice(0,10), updatedAt:new Date().toISOString() });
+  newGame();
+  setChallengeMode("puzzles");
+  $("#profileEmail").value = "";
+  $("#profileName").value = "";
+  $("#profileUsername").textContent = "";
+  const epoch = sessionEpoch;
+  try {
+    await apiRequest("/auth/logout", { method: "POST" });
+    if (epoch !== sessionEpoch) return;
+    setProfileStatus(false, "Signed out. Sign in again to resume your saved progress.");
+    showToast("Signed out");
+  } catch {
+    if (epoch !== sessionEpoch) return;
+    setProfileStatus(false, "Server sign-out failed. Reconnect and sign out before sharing this device.");
+    showToast("Could not confirm server sign-out.");
+  }
 });
 $("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.soundEnabled; saveProgress(); updateSoundButton(); if (state.soundEnabled) sound("success"); else window.speechSynthesis?.cancel(); });
 
@@ -1152,7 +1265,10 @@ function networkStatus() {
   $("#offlineNotice").hidden = navigator.onLine;
 }
 networkStatus();
-window.addEventListener("online", networkStatus);
+window.addEventListener("online", () => {
+  networkStatus();
+  if (account.owner && !conflict) restoreRemoteSession();
+});
 window.addEventListener("offline", networkStatus);
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {
