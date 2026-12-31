@@ -676,7 +676,7 @@ $("#hintButton").addEventListener("click", () => {
 
 $("#undoButton").addEventListener("click", () => {
   if (botThinking) return;
-  if (playGame.undo()) { if (playGame.turn === "b" && playGame.history.length) playGame.undo(); whitCaptureStreak = 0; moveStory.splice(-2); playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
+  if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone); playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
 });
 
 $("#newGameButton").addEventListener("click", newGame);
