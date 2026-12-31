@@ -403,3 +403,6 @@ html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-car
   #victory svg { animation:liftCup .65s ease-out }
   @keyframes liftCup { 0% { transform:translateY(10px) scale(.7) } 60% { transform:translateY(-4px) rotate(-9deg) } }
 }
+
+#historyActions[hidden] { display:none }
+#historyActions button,#clearDialog button { min-width:0; min-height:44px; padding:8px 5px; white-space:normal }

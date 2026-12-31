@@ -56,3 +56,8 @@ assert.match(exportPGN(game,"b",flagResult(game,"b")),/time forfeit/);
 
 const both = recordResult(recordResult(null,win,[0],0,false),mate.status(),[0],0,false,"b",true);
 assert.deepEqual([both.whiteWins,both.blackWins,both.timedWins],[1,1,1]);
+
+const tagged = exportPGN(mate,"b",mate.status(),{date:"2026-12-31",control:{minutes:5,bonus:3}});
+assert.ok(tagged.includes('[Date "2026.12.31"]'));
+assert.ok(tagged.includes('[TimeControl "300+3"]'));
+assert.ok(!exportPGN(mate,"b",mate.status(),{date:'2026-12-31" unwanted'}).includes("unwanted"));

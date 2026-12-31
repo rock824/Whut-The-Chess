@@ -105,6 +105,9 @@ try {
   await scan("mobile-victory");
   await page.tap("#historyTitle");
   await scan("mobile-history");
+  await page.tap("#clearHistory");
+  await scan("mobile-clear");
+  await page.tap("#keepHistory");
   await page.tap("#training");
   await scan("mobile-drill");
   const result = {browser:browser.version(),version,layouts:widths.length*views.length*2,failures,errors,scans};

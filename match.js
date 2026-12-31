@@ -107,11 +107,16 @@ function algebraic(game, move) {
 }
 
 // Only standard-start matches are played here. Keep account and device details out.
-export function exportPGN(game, side = "w", status = game.status()) {
+export function exportPGN(game, side = "w", status = game.status(), details = {}) {
   const result = !status.over ? "*" : !status.winner ? "1/2-1/2" :
     status.winner === "w" ? "1-0" : "0-1";
   const tags = { Event:"Whit the Chess", Site:"?", Date:"????.??.??", Round:"?",
     White:side === "w" ? "Player" : "Coach Whit", Black:side === "b" ? "Player" : "Coach Whit", Result:result };
+  if (typeof details.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(details.date))
+    tags.Date = details.date.replaceAll("-",".");
+  const control = details.control;
+  if (control && makeClock(control.minutes,control.bonus))
+    tags.TimeControl = control.minutes * 60 + "+" + control.bonus;
   if (status.type === "timeout") tags.Termination = "time forfeit";
   const headers = Object.entries(tags).map(([k,v]) => '[' + k + ' "' + v + '"]').join("\n");
   const replay = new ChessGame();

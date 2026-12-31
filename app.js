@@ -975,6 +975,7 @@ function rememberGame(status) {
     : note.theme === "mate" ? "mate" : note.reply?.captured ? "material"
     : note.alternative.captured ? "capture" : "threats";
   const entry = {
+    control:clock ? {minutes:clock.minutes,bonus:clock.bonus} : null,
     version:1, level:$("#difficultySelect").value, credits:[], moves:line(playGame).map(notation),
     side:playerSide, date:new Date().toISOString().slice(0,10), timedOut:status.type==="timeout",
     result:!status.winner ? "Draw" : status.winner === playerSide ? "Win" : "Loss", ply, theme
@@ -983,10 +984,63 @@ function rememberGame(status) {
   saveLibrary();
 }
 function saveLibrary() {
+  $("#clearDialog").close();
   try { localStorage.setItem(libraryKey(),JSON.stringify(library)); $("#libraryNote").textContent = ""; }
   catch { $("#libraryNote").textContent = "History changes are only available in this tab."; }
   renderHistory();
 }
+function loadHistory() {
+  const saved = readSave(libraryKey());
+  library = Array.isArray(saved) ? saved.slice(0,20).filter(e=>Array.isArray(e?.moves) && ["w","b"].includes(e.side)) : [];
+  renderHistory();
+}
+
+function dismissHistory() {
+  $("#clearDialog").close();
+  $("#drill").close();
+  $("#drillOptions").replaceChildren();
+  $("#drillReview").onclick = null;
+  if (reviewGame !== playGame) $("#reviewDialog").close();
+}
+
+window.addEventListener("storage", event => {
+  if (event.key !== null && event.key !== libraryKey()) return;
+  dismissHistory();
+  loadHistory();
+  $("#libraryNote").textContent = "History updated in another tab.";
+});
+
+$("#clearHistory").onclick = () => $("#clearDialog").showModal();
+$("#keepHistory").onclick = () => $("#clearDialog").close();
+$("#confirmClear").onclick = () => {
+  $("#clearDialog").close();
+  try {
+    localStorage.removeItem(libraryKey());
+  } catch {
+    $("#libraryNote").textContent = "History could not be cleared. Check browser storage permissions.";
+    return;
+  }
+  dismissHistory();
+  library = [];
+  renderHistory();
+  $("#historyTitle").focus();
+  $("#libraryNote").textContent = "Game history cleared. Your current board is unchanged.";
+};
+
+$("#exportHistory").onclick = () => {
+  const games = [];
+  for (const entry of library) {
+    try {
+      const game = restoreMatch(entry);
+      const status = entry.timedOut ? flagResult(game,game.turn) : game.status();
+      games.push(exportPGN(game,entry.side,status,entry));
+    } catch { /* Keep exporting other valid games. */ }
+  }
+  if (games.length) downloadGames("Whit-the-Chess-history.pgn",games.join(""));
+  const skipped = library.length - games.length;
+  $("#libraryNote").textContent = skipped ? "Unreadable games skipped: " + skipped : "";
+};
+
 function openEntry(entry, practice = false) {
   let game;
   try { game = restoreMatch(entry); }
@@ -1030,6 +1084,7 @@ $("#drillClose").onclick = () => $("#drill").close();
 function renderHistory() {
   const list = $("#historyList");
   list.replaceChildren();
+  $("#historyActions").hidden = !library.length;
   $("#historyTitle").textContent = "Game history · " + library.length;
   const counts = {};
   const drills = library.filter(entry => entry.theme && Object.hasOwn(themes,entry.theme) &&
@@ -1082,12 +1137,11 @@ function openMatch() {
   const slot = slotFor(account.owner);
   if (activeSlot === slot) return;
   activeSlot = slot;
-  $("#drill").close();
+  dismissHistory();
   $("#history").open = false;
   $("#libraryNote").textContent = "";
-  const savedGames = readSave(libraryKey());
-  library = Array.isArray(savedGames) ? savedGames.slice(0,20).filter(e=>Array.isArray(e?.moves) && ["w","b"].includes(e.side)) : [];
-  renderHistory();
+  loadHistory();
+  $("#minutes").value = 5; $("#bonus").value = 3;
   $("#timeMode").value = "off"; $("#timeSettings").hidden = true;
   lastWritten = "";
   suspendSave = true;
@@ -1103,6 +1157,10 @@ function openMatch() {
       const c = data.clock;
       if (c && makeClock(c.minutes,c.bonus) && [c.w,c.b,c.since].every(n=>Number.isFinite(n) && n>=0)) {
         clock = {...c,done:playGame.status().over};
+        $("#timeMode").value = "on";
+        $("#timeSettings").hidden = false;
+        $("#minutes").value = c.minutes;
+        $("#bonus").value = c.bonus;
         if (!clock.done && c[playGame.turn] === 0) timeoutResult = flagResult(playGame,playGame.turn);
       }
       if (clock || playGame.history.length || playerSide === "b") {
@@ -1355,10 +1413,11 @@ function openReview(game,side,result = matchStatus()) {
 reviewStep.oninput = () => showPosition(reviewStep.valueAsNumber);
 $("#reviewPrev").onclick = () => showPosition(reviewStep.valueAsNumber - 1);
 $("#reviewNext").onclick = () => showPosition(reviewStep.valueAsNumber + 1);
-$("#savePGN").onclick = () => {
+$("#savePGN").onclick = () => downloadGames("Whit-the-Chess.pgn",exportPGN(reviewGame,reviewSide,reviewResult));
+function downloadGames(filename,content) {
   const link = document.createElement("a");
-  link.download = "Whit-the-Chess.pgn";
-  link.href = URL.createObjectURL(new Blob([exportPGN(reviewGame,reviewSide,reviewResult)], {type:"application/x-chess-pgn"}));
+  link.download = filename;
+  link.href = URL.createObjectURL(new Blob([content], {type:"application/x-chess-pgn"}));
   document.body.append(link);
   link.click();
   link.remove();
@@ -1444,6 +1503,7 @@ $("#flipBoard").onclick = () => { flipped = !flipped; renderPlay(); };
 $("#timeMode").onchange = () => { $("#timeSettings").hidden = $("#timeMode").value === "off"; };
 $("#startSetup").onclick = newGame;
 function newGame() {
+  if (!timeoutResult && !checkClock()) return;
   const timed = $("#timeMode").value === "on";
   if (timed && (!$("#minutes").reportValidity() || !$("#bonus").reportValidity())) {
     $(".setup").open = true;

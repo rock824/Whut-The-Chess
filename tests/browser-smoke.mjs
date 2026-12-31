@@ -458,6 +458,9 @@ try {
   await page.reload({waitUntil:"networkidle"});
   assert.match(await page.innerText("#turnLabel"),/time/);
   assert.ok(await page.isEnabled("#reviewButton"));
+  assert.equal(await page.inputValue("#timeMode"),"on");
+  assert.equal(await page.inputValue("#minutes"),"1");
+  assert.equal(await page.inputValue("#bonus"),"10");
   console.log("Timed increment, expiration, persistence and review passed.");
   assert.equal(await page.locator("#historyList li").count(),engine === chromium ? 4 : 2);
   await page.click("#historyTitle");
@@ -490,6 +493,33 @@ try {
   assert.equal(await page.locator("#moveLog .move-number").count(),2);
   assert.match(await page.innerText("#turnLabel"),/time/);
   console.log("History, personalized drills and isolated replay passed.");
+  const games = await page.locator("#historyList li").count();
+  if (engine === chromium) {
+    const pending = page.waitForEvent("download");
+    await page.click("#exportHistory");
+    const archive = await pending;
+    const {readFile} = await import("node:fs/promises");
+    const pgn = await readFile(await archive.path(),"utf8");
+    assert.equal(archive.suggestedFilename(),"Whit-the-Chess-history.pgn");
+    assert.equal(pgn.match(/\[Event /g).length,games);
+    assert.match(pgn,/\[TimeControl "60\+10"\]/);
+    assert.match(pgn,/\[Black "Player"\]/);
+    assert.ok(!pgn.includes("@"));
+  }
+  await page.click("#clearHistory");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#historyList li").count(),games);
+  await page.evaluate(()=>localStorage.setItem("whit:match:1:player:another:library","untouched"));
+  await page.click("#clearHistory");
+  await page.click("#confirmClear");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("whit:match:1:player:another:library")),"untouched");
+  await page.reload({waitUntil:"networkidle"});
+  assert.equal(await page.locator("#historyList li").count(),0);
+  assert.equal(await xp(),initial);
+  assert.match(await page.innerText("#turnLabel"),/time/);
+  await page.click("#newGameButton");
+  assert.match(await page.innerText("#clock-w"),/1:00|0:59/);
+  console.log("Archive export, scoped clearing and timed rematch passed.");
 
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});

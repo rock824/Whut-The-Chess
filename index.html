@@ -91,6 +91,14 @@
     </div>
   </header>
 
+  <dialog class="match-dialog" id="clearDialog" aria-labelledby="clearTitle" aria-describedby="clearInfo">
+    <h2 id="clearTitle">Clear game history?</h2>
+    <p id="clearInfo">This permanently removes this player’s replays and practice drills from this browser. The current game, stats, badges and downloaded files stay. Start a new game separately to replace the current board.</p>
+    <div class="review-controls">
+      <button class="action primary" id="keepHistory" autofocus>Keep games</button>
+      <button class="action" id="confirmClear">Clear history</button>
+    </div>
+  </dialog>
   <dialog class="match-dialog" id="drill" aria-labelledby="drillPrompt">
     <span class="eyebrow">COACH WHIT · SECOND CHANCE</span>
     <h2 id="drillPrompt"></h2>
@@ -236,6 +244,10 @@
             <p>Your last 20 finished games on this device. Practice a turning point or select a game to replay and export it.</p>
             <button class="action primary wide" id="training" hidden></button>
             <p id="libraryNote" role="status"></p>
+            <div class="review-controls" id="historyActions" hidden>
+              <button class="action" id="exportHistory">Save all (.pgn)</button>
+              <button class="action" id="clearHistory">Clear history</button>
+            </div>
             <ol id="historyList"></ol>
           </details>
           <div class="move-log-wrap">
