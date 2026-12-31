@@ -359,7 +359,12 @@ function awardXP(amount, reason = "Nice work!") {
   state.xp += amount;
   state.sessionScore += amount;
   saveProgress(); updateProgressUI();
-  showToast(`+${amount} XP · ${reason}`);
+  if (reason === "Legal move") {
+    const credit = $("#moveCredit");
+    credit.textContent = "+" + amount + " XP";
+    clearTimeout(awardXP.timer);
+    awardXP.timer = setTimeout(() => { credit.textContent = ""; }, 1500);
+  } else showToast(`+${amount} XP · ${reason}`);
 }
 
 function updateProgressUI() {
@@ -940,6 +945,7 @@ $("#undoButton").addEventListener("click", () => {
     botThinking = false;
   }
   document.dispatchEvent(new Event("whit:cancel"));
+  $("#moveCredit").textContent = "";
   if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
     Object.assign(missions, { center: false, develop: false, castle: false });
     for (const { lastMove } of [...playGame.history, playGame]) {
@@ -955,6 +961,7 @@ $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTh
 $("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
+  $("#moveCredit").textContent = "";
   winAwarded = false;
   missionAwarded = false;
   creditedMoves.clear();

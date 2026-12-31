@@ -331,3 +331,7 @@ html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) d
 .sound-settings input[type=range] { min-width:0; width:100%; max-width:240px }
 .sound-settings input[type=checkbox] { width:20px; height:20px; flex:none }
 #volumeLabel { font-variant-numeric:tabular-nums; min-width:5ch }
+
+.turn-pill { position:relative }
+#moveCredit { position:absolute; right:6px; top:-13px; font-size:.72rem; font-weight:800; border-radius:12px; background:#ffda69; color:#34214c }
+#moveCredit:not(:empty) { padding:2px 8px }

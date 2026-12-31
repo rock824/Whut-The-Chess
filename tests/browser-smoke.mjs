@@ -66,6 +66,8 @@ try {
   await page.locator(".whit-coach-toggle").click();
   await page.locator('#playBoard [data-index="52"]').click();
   await page.locator('#playBoard [data-index="36"]').click();
+  assert.equal(await page.locator("#moveCredit").textContent(),"+1 XP");
+  assert.equal(await page.locator("#toast.show").count(),0,"legal move feedback stays outside the board");
   await page.waitForTimeout(750);
   assert.ok((await page.locator("#moveLog").innerText()).includes("e2"));
   await page.locator("#newGameButton").click();
