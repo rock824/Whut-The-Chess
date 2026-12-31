@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "offline:refresh": "node offline-version.mjs --write",
-    "test": "node offline-version.mjs && node tests/engine.test.js && node tests/curriculum.test.js && node tests/release-hardening.test.js && node tests/practice.test.js && node tests/effects.test.js && node tests/match.test.js",
+    "test": "node offline-version.mjs && node tests/engine.test.js && node tests/curriculum.test.js && node tests/release-hardening.test.js && node tests/practice.test.js && node tests/effects.test.js && node tests/match.test.js && node tests/positions.test.js",
     "candidate": "node candidate.mjs",
     "test:browser": "node tests/browser-smoke.mjs"
   },

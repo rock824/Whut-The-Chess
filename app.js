@@ -1,4 +1,5 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
+import { positions } from "./positions.js";
 import { analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
@@ -130,6 +131,23 @@ const puzzles = [
   { name: "Queen Beam", difficulty: 3, minLevel: 4, fen: "7k/6pp/8/8/8/8/6PP/5QK1 w - - 0 1", prompt: "Find the quiet-looking queen move that is checkmate.", answer: "f1f8", hint: "The back rank is sealed by Black's own pawns." },
   { name: "Central Knight Fork", difficulty: 3, minLevel: 5, fen: "8/8/2q3k1/8/8/3N4/8/4K3 w - - 0 1", prompt: "Check the king and attack the queen at the same time.", answer: "d3e5", hint: "A knight on e5 attacks both g6 and c6." }
 ];
+
+// Append only. The original eight indices are already stored in player profiles.
+const collections = [
+  ["Twin rooks", "Use one rook to cut off escape squares. Give check with the other."],
+  ["Queen & king", "The king can protect a checking queen or guard the escape route."],
+  ["Bishop finish", "Find a diagonal check while the rook guards the exits."],
+  ["Knight finish", "Look for a knight check that leaves the king nowhere to go."],
+  ["Queen & bishop", "Check the diagonals shared by the bishop and queen."],
+  ["Knight forks", "Look for a square one knight jump from both the king and queen."]
+];
+positions.forEach(([group, fen, answer], i) => {
+  const [theme,hint] = collections[group];
+  const number = i % 40 + 1;
+  puzzles.push({ theme, name: theme + " · " + number, fen:fen + " w - - 0 1", answer, hint,
+    difficulty:group < 2 ? 1 : group < 4 ? 2 : 3, minLevel:Math.ceil(number / 4),
+    prompt:group === 5 ? "Check the king and fork the queen." : "White to move. Find mate in one." });
+});
 
 const state = {
   xp: 0, lessons: [], puzzles: [], streak: 1, lastVisit: null,
@@ -354,7 +372,9 @@ function applyRemoteProgress(progress) {
   state.puzzles = Array.isArray(progress.puzzles) ? progress.puzzles : state.puzzles;
   state.skills = progress.skills && typeof progress.skills === "object" ? progress.skills : state.skills;
   persistProgress();
-  updateProgressUI(); renderLessons(); renderChallenge(); updateSoundButton();
+  updateProgressUI(); renderLessons();
+  if (challengeMode === "puzzles") resetChallenge(); else renderChallenge();
+  updateSoundButton();
 }
 
 function awardXP(amount, reason = "Nice work!") {
@@ -1274,6 +1294,7 @@ function enterPractice(mode) {
 }
 $("#dailyStart").onclick = () => enterPractice("daily");
 $("#practiceStart").onclick = () => {
+  puzzleTheme = "all";
   const available = unlockedPuzzles();
   puzzleIndex = reviews()[0] ?? available.find(item => !state.puzzles.includes(item.index))?.index
     ?? available[(available.findIndex(item => item.index === puzzleIndex) + 1) % available.length].index;
@@ -1284,6 +1305,50 @@ let coordinateTarget = "e4", valuePiece = "N", quest = null;
 
 function playerLevel() { return Math.floor((state.xp || 0) / 100) + 1; }
 function unlockedPuzzles() { return puzzles.map((puzzle, index) => ({ puzzle, index })).filter(({ puzzle }) => puzzle.minLevel <= playerLevel()); }
+
+let puzzleTheme = "all";
+const pageSize = 6;
+function puzzleChoices() {
+  return unlockedPuzzles().filter(({puzzle}) => puzzleTheme === "all" || (puzzle.theme ?? "starter") === puzzleTheme);
+}
+
+function renderLibrary(available, puzzle) {
+  const current = available.findIndex(item => item.index === puzzleIndex);
+  const start = Math.floor(current / pageSize) * pageSize;
+  const group = available.slice(start, start + pageSize);
+  const themes = ["starter", ...collections.map(item => item[0])];
+  $("#challengeContent").innerHTML = `
+    <label class="library-filter">Training set
+      <select id="puzzleTheme">
+        <option value="all">All sets</option>
+        ${themes.map(t => `<option value="${t}">${t === "starter" ? "Foundations" : t}</option>`).join("")}
+      </select>
+    </label>
+    <p class="profile-copy">${unlockedPuzzles().length} of ${puzzles.length} unlocked · Level ${playerLevel()}</p>
+    <div class="puzzle-list">${group.map(({puzzle:p,index:i},j) => `<button class="puzzle-choice ${i===puzzleIndex?"active":""}" aria-current="${i===puzzleIndex}" data-puzzle="${i}"><span>${p.name}</span><b>${state.puzzles.includes(i) ? "✓" : start + j + 1}</b></button>`).join("")}</div>
+    <div class="library-controls">
+      <button class="action" id="setBack" aria-label="Previous six puzzles" ${start ? "" : "disabled"}>←</button>
+      <span>${start+1}–${start+group.length} of ${available.length}</span>
+      <button class="action" id="setForward" aria-label="Next six puzzles" ${start+group.length >= available.length ? "disabled" : ""}>→</button>
+    </div>
+    <button class="action wide" id="puzzleHint">💡 Give me a clue</button>`;
+  $("#puzzleTheme").value = puzzleTheme;
+  $("#puzzleTheme").onchange = event => {
+    puzzleTheme = event.target.value;
+    puzzleIndex = puzzleChoices()[0].index;
+    resetChallenge();
+    $("#puzzleTheme").focus({preventScroll:true});
+  };
+  function select(index) {
+    puzzleIndex = index;
+    resetChallenge();
+    $("#challengeBoard [tabindex='0']").focus();
+  }
+  $("#setBack").onclick = () => select(available[start-pageSize].index);
+  $("#setForward").onclick = () => select(available[start+pageSize].index);
+  $$("[data-puzzle]").forEach(button => button.onclick = () => select(Number(button.dataset.puzzle)));
+  $("#puzzleHint").onclick = () => feedback("💡", "Clue", puzzle.hint);
+}
 
 function setChallengeMode(mode) {
   challengeMode = mode;
@@ -1303,7 +1368,7 @@ function resetChallenge() {
   }
   puzzleSelected = null; puzzleLegal = [];
   if (challengeMode === "puzzles") {
-    const available = unlockedPuzzles();
+    const available = puzzleChoices();
     if (!available.some(item => item.index === puzzleIndex)) puzzleIndex = available[0].index;
     puzzleGame = new ChessGame(puzzles[puzzleIndex].fen);
   }
@@ -1323,12 +1388,10 @@ function renderChallenge() {
     $("#challengeContent").innerHTML = '<span class="eyebrow">COACH WHIT</span><p>Find a check that leaves no safe reply. You can try as often as you like.</p><button class="action wide" id="dailyHint">Give me a clue</button>';
     $("#dailyHint").onclick = () => feedback("💡", "Clue", daily.hint);
   } else if (challengeMode === "puzzles") {
-    const puzzle = puzzles[puzzleIndex], available = unlockedPuzzles();
+    const puzzle = puzzles[puzzleIndex], available = puzzleChoices();
     $("#challengeKicker").textContent = `LEVEL ${puzzle.difficulty} TACTIC · ${available.findIndex(item => item.index === puzzleIndex) + 1} OF ${available.length}`; $("#challengePrompt").textContent = puzzle.prompt; $("#challengeTimer").textContent = "∞";
     renderBoard($("#challengeBoard"), puzzleGame.board, { selected: puzzleSelected, legal: puzzleLegal, lastMove: puzzleGame.lastMove, onClick: puzzleClick });
-    $("#challengeContent").innerHTML = `<span class="eyebrow">UNLOCKED FOR LEVEL ${playerLevel()}</span><div class="puzzle-list">${available.map(({puzzle:p,index:i})=>`<button class="puzzle-choice ${i===puzzleIndex?"active":""}" data-puzzle="${i}"><span>${p.name}</span><b>${state.puzzles.includes(i) ? "✓" : i + 1}</b></button>`).join("")}</div><p class="profile-copy">New tactics unlock as your XP level grows. Missed patterns return for more practice.</p><button class="action wide" id="puzzleHint" style="margin-top:12px">💡 Give me a clue</button>`;
-    $$('[data-puzzle]').forEach(button => button.addEventListener("click", () => { puzzleIndex = Number(button.dataset.puzzle); resetChallenge(); }));
-    $("#puzzleHint").addEventListener("click", () => feedback("💡", "Clue", puzzle.hint));
+    renderLibrary(available, puzzle);
   } else if (challengeMode === "quest") {
     const legal = questMoves(quest.index, quest.piece, quest.board).map(to => ({ to, captured: quest.board[to] }));
     $("#challengeKicker").textContent = `PIECE QUEST · LEVEL ${playerLevel()}`; $("#challengePrompt").textContent = `Guide the ${pieceName(quest.piece)} to ${indexToSquare(quest.target)}.`; $("#challengeTimer").textContent = `${quest.movesLeft} moves`;
@@ -1386,7 +1449,7 @@ function puzzleClick(index) {
         feedback("↶", "Good try—look again", puzzle.hint);
       }
       if (reward) { awardXP(reward, isDaily ? "Daily mate" : "Puzzle solved"); celebrate(); }
-      else { saveProgress(); renderPractice(); }
+      else { saveProgress(); renderPractice(); showStats(); }
       puzzleSelected = null; puzzleLegal = []; renderChallenge(); return;
     }
   }
@@ -1475,9 +1538,9 @@ $$('#challengeTabs button').forEach(button => button.addEventListener("click", (
 $("#nextChallenge").addEventListener("click", () => {
   if (challengeMode === "daily") return setChallengeMode("puzzles");
   if (challengeMode === "puzzles") {
-    const available = unlockedPuzzles();
+    const available = puzzleChoices();
     const current = available.findIndex(item => item.index === puzzleIndex);
-    puzzleIndex = reviews().find(i => i !== puzzleIndex) ?? available[(current + 1) % available.length].index;
+    puzzleIndex = reviews().find(i => i !== puzzleIndex && available.some(item => item.index === i)) ?? available[(current + 1) % available.length].index;
   }
   resetChallenge();
 });

@@ -1,34 +1,7 @@
 import { testSync } from "./sync.mjs";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
-const root = process.env.CHESS_ROOT || process.cwd();
-const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
-const server = createServer(async (req,res)=>{
-  const pathname = new URL(req.url,"http://localhost").pathname;
-  // Serve a signed-out fixture to the page and service worker. Never contact
-  // the production profile API, even when the shell is reloaded from cache.
-  if (pathname === "/config.js") {
-    res.writeHead(200, {"Content-Type":"text/javascript"});
-    res.end("window.WHIT_CHESS_CONFIG = Object.freeze({apiBase:location.origin});");
-    return;
-  }
-  if (pathname === "/api/me") {
-    res.writeHead(401, {"Content-Type":"application/json"});
-    res.end('{"detail":"Local test session"}');
-    return;
-  }
-  if (!/^\/[\w.-]+\.(?:html|css|js|svg|webmanifest|png)$/.test(pathname) && pathname !== "/") {
-    res.writeHead(404); res.end(); return;
-  }
-  const path = join(root, pathname === "/" ? "index.html" : pathname.slice(1));
-  try {const body=await readFile(path);res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream"});res.end(body);}
-  catch {res.writeHead(404);res.end();}
-});
-await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
-const url = "http://127.0.0.1:"+server.address().port+"/";
+import { url, server } from "./fixture.mjs";
 try {
 const channel = process.env.CHESS_BROWSER;
 for (const engine of channel ? [chromium] : [chromium, firefox, webkit]) {
@@ -269,6 +242,11 @@ try {
   await square(61).click();
   await square(5).click();
   assert.match(await page.locator("#reviewCount").innerText(),/tactics solved/);
+  await page.selectOption("#puzzleTheme","Knight forks");
+  assert.match(await page.locator("#challengePrompt").innerText(),/fork the queen/);
+  await page.locator("#setForward").click();
+  assert.match(await page.locator(".puzzle-choice.active").innerText(),/Knight forks · 7/);
+  await page.selectOption("#puzzleTheme","all");
   const beforeDaily = await xp();
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.locator("#dailyStart").click();
@@ -296,7 +274,7 @@ try {
       const requests = await (await caches.open(keys[0])).keys();
       return requests.map(r => r.url).sort();
     });
-    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","match.js","effects.js","practice.js",
+    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","match.js","positions.js","effects.js","practice.js",
       "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"]
       .map(file => url + file).sort());
     await page.context().setOffline(true);

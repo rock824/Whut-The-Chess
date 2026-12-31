@@ -338,6 +338,12 @@ html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) d
 
 .save-note { color:var(--muted); font-size:.84rem; margin:0 0 10px }
 .save-note:empty { display:none }
+.library-filter { display:grid; font-size:.85rem; font-weight:750; gap:6px }
+.library-filter select { width:100%; min-height:44px; padding:8px; border-radius:12px; border:1px solid var(--line); background:var(--paper); color:var(--ink); font:inherit }
+.library-controls { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:12px 0 16px; font-size:.84rem; font-weight:bold }
+.library-controls button { min-height:44px; min-width:44px }
+#challengeContent .puzzle-list { max-height:none }
+#challengeContent .puzzle-choice { min-height:44px }
 
 .stats { margin-top:16px; border-top:1px solid var(--line); padding:8px 0; font-size:.9rem }
 .stats summary { cursor:pointer; padding:12px 0; font-weight:800 }
