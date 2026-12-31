@@ -44,6 +44,19 @@ try {
   await page.goto(url,{waitUntil:"networkidle"});
   assert.equal(await page.locator("#playBoard .square").count(),64);
   console.log("Browser smoke: board loaded");
+  assert.equal(await page.locator("#playBoard .sculpted svg").count(),32);
+  assert.ok(await page.locator("#playBoard svg use").evaluateAll(nodes =>
+    nodes.every(n => n.getBBox().width > 20 && n.getBBox().height > 30)), "all vector silhouettes rendered");
+  if (process.env.CHESS_SHOTS) {
+    await page.setViewportSize({width:1440,height:1050});
+    await page.locator("#playBoard").screenshot({path:"../originals.png"});
+    await page.setViewportSize({width:375,height:812});
+  }
+  for (const style of ["classic","candy","neon","wood","letters","whit"]) {
+    await page.selectOption("#pieceThemeSelect",style);
+    assert.equal(await page.locator("#playBoard .piece").count(),32);
+    assert.equal(await page.locator("#playBoard svg").count(),style === "whit" ? 32 : 0);
+  }
   assert.match(await page.locator('#playBoard [data-index="40"]').getAttribute("aria-label"),/empty/);
   assert.equal(await page.locator("#whit-coach-panel").isHidden(),true);
   await page.locator(".whit-coach-toggle").click();

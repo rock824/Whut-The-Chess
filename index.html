@@ -7,12 +7,70 @@
   <meta name="description" content="Whit the Chess? is a colorful, kid-friendly chess game with coaching, strategy lessons, puzzles, and adaptive mini-games.">
   <title>Whit the Chess? — Play. Learn. Level Up.</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2317152c'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='45' fill='%23ffc947'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
-  <script>try{const p=JSON.parse(localStorage.getItem("whitChessPreferences")||"{}");document.documentElement.dataset.theme=p.theme||"light";document.documentElement.dataset.pieceTheme=p.pieceTheme||"classic"}catch{}</script>
+  <script>try{const p=JSON.parse(localStorage.getItem("whitChessPreferences")||"{}");document.documentElement.dataset.theme=p.theme||"light";document.documentElement.dataset.pieceTheme=p.pieceTheme||"whit"}catch{}</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="knight-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Original Whit tournament set. Both sides share silhouettes for recognition. -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <linearGradient id="ivory" x2="0.75" y2="1">
+        <stop stop-color="#fff"/><stop offset=".57" stop-color="#fff6da"/><stop offset="1" stop-color="#ddba88"/>
+      </linearGradient>
+      <linearGradient id="ink" x2=".8" y2="1">
+        <stop stop-color="#5e527e"/><stop offset=".55" stop-color="#30264a"/><stop offset="1" stop-color="#191530"/>
+      </linearGradient>
+      <g id="plinth">
+        <path d="M14 48Q32 45 50 48L54 54Q55 58 51 58H13Q9 58 10 54Z"/>
+        <path d="M16 52H48" fill="none" stroke="var(--rim)" stroke-width="2"/>
+      </g>
+      <g id="stem">
+        <path d="M24 29H40Q38 39 48 47L16 47Q26 39 24 29Z"/>
+        <rect x="19" y="26" width="26" height="6" rx="3" fill="var(--band)"/>
+        <use href="#plinth"/>
+      </g>
+      <g id="whit-p">
+        <path d="M25 32C15 24 21 12 32 12S49 24 39 32L37 35Q37 42 45 47H19Q27 42 27 35Z"/>
+        <path d="M27 19Q29 17 32 17" fill="none" stroke="var(--glint)"/>
+        <rect x="21" y="31" width="22" height="5" rx="2.5" fill="var(--band)"/>
+        <use href="#plinth" transform="translate(5 0) scale(.844 1)"/>
+      </g>
+      <g id="whit-r">
+        <path d="M14 10H22V17H28V10H36V17H42V10H50V24L43 30L46 47H18L21 30L14 24Z"/>
+        <path d="M20 26H44V31H20Z" fill="var(--band)"/>
+        <path d="M29 43V37A3 3 0 0 1 35 37V43Z" fill="var(--rim)" stroke="none"/>
+        <use href="#plinth"/>
+      </g>
+      <g id="whit-n">
+        <path d="M18 47Q31 36 29 29L18 35Q12 39 8 30L22 14L21 6L32 11Q50 11 51 29L47 26L51 39L46 37L48 47Z"/>
+        <path d="M33 13Q46 20 41 38L47 35" fill="none" stroke="var(--rim)" stroke-width="3"/>
+        <circle cx="24" cy="21" r="2.5" fill="var(--rim)" stroke="none"/>
+        <path d="M18 45L46 39L48 47H18Z" fill="var(--band)"/>
+        <use href="#plinth"/>
+      </g>
+      <g id="whit-b">
+        <path d="M21 31Q11 23 32 7L38 13L30 23L41 16Q51 26 41 31Z"/>
+        <circle cx="32" cy="7" r="3.5" fill="var(--band)"/>
+        <use href="#stem" transform="translate(0 5) scale(1 .91)"/>
+      </g>
+      <g id="whit-q">
+        <path d="M19 31L9 13L22 22L21 9L28 20L32 6L36 20L43 9L42 22L55 13L45 31Z"/>
+        <g fill="var(--band)" stroke-width="2">
+          <circle cx="9" cy="13" r="3"/><circle cx="21" cy="9" r="3"/><circle cx="32" cy="6" r="3.5"/>
+          <circle cx="43" cy="9" r="3"/><circle cx="55" cy="13" r="3"/>
+        </g>
+        <use href="#stem" transform="translate(0 5) scale(1 .91)"/>
+      </g>
+      <g id="whit-k">
+        <path d="M32 4V20M25 10H39" fill="none" stroke-width="5"/>
+        <path d="M21 33C1 13 24 10 32 22C40 10 63 13 43 33Z"/>
+        <path d="M32 23V29" stroke="var(--rim)"/>
+        <use href="#stem" transform="translate(0 8) scale(1 .86)"/>
+      </g>
+    </defs>
+  </svg>
   <div class="confetti" id="confetti" aria-hidden="true"></div>
   <header class="topbar">
     <button class="brand" data-view-target="play" aria-label="Whit the Chess home">
@@ -88,6 +146,7 @@
             </label>
             <label class="difficulty-label">Piece style
               <select id="pieceThemeSelect">
+                <option value="whit">Whit Originals</option>
                 <option value="classic">Classic</option>
                 <option value="candy">Candy</option>
                 <option value="neon">Neon</option>

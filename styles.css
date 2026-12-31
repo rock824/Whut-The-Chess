@@ -282,3 +282,27 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
 html[data-theme="dark"] .eyebrow.yellow { color:#ffdb70 }
 html[data-theme="dark"] .challenge-side .eyebrow { color:#c0b5ff }
 html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) drop-shadow(0 2px 2px #21123f70) }
+
+/* A square-sized wrapper makes travel independent of board scale. */
+.board .piece.sculpted { width:100%; height:100%; position:absolute; inset:0; pointer-events:none; font-size:0; transform:none; filter:drop-shadow(0 2px 1px #251b442e) }
+.sculpted svg { width:94%; height:94%; margin:3%; stroke:#291f42; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; display:block }
+.sculpted.white svg { fill:url(#ivory); --band:#ffbf45; --rim:#784c28; --glint:#fff }
+.sculpted.black svg { fill:url(#ink); stroke:#18132f; --band:#61e0ca; --rim:#b5a9db; --glint:#c5b8eb; filter:drop-shadow(0 0 .7px #fff) }
+#playBoard .square.just-moved:has(.sculpted) { z-index:3 }
+#playBoard .square.just-moved .piece.sculpted { animation:whit-slide 220ms cubic-bezier(.2,.7,.2,1) both }
+#playBoard .square.just-moved.took-piece .piece.sculpted { animation-duration:260ms }
+@keyframes whit-slide {
+  from { transform:translate(var(--start-x),var(--start-y)) }
+  78% { transform:translateY(-2%) scale(1.045) }
+  to { transform:none }
+}
+@media(forced-colors:active) {
+  .board .piece.sculpted { font-size:10cqi; display:grid; place-items:center; color:ButtonText }
+  .sculpted svg { display:none }
+}
+
+@container (min-width:400px) {
+  .square .coord.rank { left:4px; top:4px }
+  .square .coord.file { right:4px; bottom:4px }
+}
+.promotion-options .sculpted { width:52px; height:52px; margin:0 auto; font-size:0 }

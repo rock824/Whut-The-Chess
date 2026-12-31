@@ -134,13 +134,13 @@ const state = {
   sessionScore: 0, soundEnabled: true, skills: {}, player: null, updatedAt: null
 };
 
-const preferences = { theme: "light", pieceTheme: "classic", difficulty: "knight" };
+const preferences = { theme: "light", pieceTheme: "whit", difficulty: "knight" };
 const LETTER_PIECES = { K:"K", Q:"Q", R:"R", B:"B", N:"N", P:"P", k:"K", q:"Q", r:"R", b:"B", n:"N", p:"P" };
 
 function loadPreferences() {
   try { Object.assign(preferences, JSON.parse(localStorage.getItem("whitChessPreferences") || "{}")); } catch { /* use friendly defaults */ }
   if (!["light","dark"].includes(preferences.theme)) preferences.theme = "light";
-  if (!["classic","candy","neon","wood","letters"].includes(preferences.pieceTheme)) preferences.pieceTheme = "classic";
+  if (!["whit","classic","candy","neon","wood","letters"].includes(preferences.pieceTheme)) preferences.pieceTheme = "classic";
   if (!["pet","pawnawan","knight","force","jedi"].includes(preferences.difficulty)) preferences.difficulty = "knight";
   applyPreferences();
 }
@@ -166,6 +166,19 @@ function saveLocal(key, value) {
 function savePreferences() {
   saveLocal("whitChessPreferences", JSON.stringify(preferences));
   applyPreferences();
+}
+
+function addArtwork(token, piece) {
+  if (preferences.pieceTheme !== "whit") return;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const shape = document.createElementNS(ns, "use");
+  shape.setAttribute("href", "#whit-" + typeOf(piece));
+  svg.setAttribute("viewBox", "0 0 64 64");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(shape);
+  token.classList.add("sculpted");
+  token.append(svg);
 }
 
 function pieceSymbol(piece) {
@@ -614,9 +627,13 @@ function renderBoard(element, board, options = {}) {
     if (hint.includes(index)) square.classList.add("hint");
     if (piece) {
       const token = document.createElement("span"); token.className = `piece ${colorOf(piece) === "w" ? "white" : "black"}`;
-      token.textContent = pieceSymbol(piece); square.append(token);
+      token.textContent = pieceSymbol(piece); addArtwork(token, piece); square.append(token);
       if (animate && lastMove.to === index) {
         square.classList.add("just-moved");
+        const dx = lastMove.from % 8 - index % 8;
+        const dy = Math.floor(lastMove.from / 8) - row;
+        token.style.setProperty("--start-x", dx * 100 + "%");
+        token.style.setProperty("--start-y", dy * 100 + "%");
         if (lastMove.captured) square.classList.add("took-piece");
       }
     }
@@ -705,6 +722,12 @@ let pendingPromotion = null;
 function choosePromotion(move) {
   pendingPromotion = move;
   $("#promotionTitle").textContent = "Promote on " + indexToSquare(move.to);
+  for (const button of $$(".promotion-options button")) {
+    const token = button.querySelector("span");
+    token.className = "white";
+    token.textContent = pieceSymbol(button.value);
+    addArtwork(token, button.value);
+  }
   promotionDialog.showModal();
 }
 promotionDialog.addEventListener("cancel", () => { pendingPromotion = null; });
