@@ -11,6 +11,7 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     permissions:
       contents: read
     steps:
@@ -23,3 +24,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+        timeout-minutes: 3
