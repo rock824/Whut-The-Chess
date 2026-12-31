@@ -461,6 +461,7 @@ $("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.
 
 function renderBoard(element, board, options = {}) {
   const { selected = null, legal = [], hint = [], lastMove = null, onClick = null, target = null, labels = true } = options;
+  const focusedSquare = document.activeElement?.closest?.(".square")?.parentElement === element ? Number(document.activeElement.dataset.index) : null;
   element.innerHTML = "";
   board.forEach((piece, index) => {
     const row = Math.floor(index / 8), col = index % 8;
@@ -468,6 +469,8 @@ function renderBoard(element, board, options = {}) {
     square.className = `square ${(row + col) % 2 ? "dark" : "light"}`;
     square.type = "button"; square.dataset.index = index;
     square.setAttribute("role", "gridcell");
+    square.setAttribute("aria-selected", String(index === selected));
+    square.setAttribute("aria-disabled", String(!onClick));
     square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ""}`);
     if (index === selected) square.classList.add("selected");
     const move = legal.find(item => item.to === index);
@@ -485,6 +488,7 @@ function renderBoard(element, board, options = {}) {
     if (onClick) square.addEventListener("click", () => onClick(index)); else square.disabled = true;
     element.append(square);
   });
+  if (focusedSquare !== null) element.querySelector(`[data-index="${focusedSquare}"]`)?.focus({preventScroll:true});
 }
 
 function pieceName(piece) {
@@ -540,7 +544,7 @@ function makePlayerMove(move) {
   const moved = playGame.move(move.from, move.to);
   if (!moved) return;
   const captured = Boolean(before || moved.enPassant);
-  if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak >= 3 ? "captureStreak" : "capture"); }
+  if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
   sound(captured ? "capture" : "move");
   moveStory.push({ side: "You", text: prettyMove(moved) });
   gameXP += 1; if (gameXP <= 20) awardXP(1, "Legal move");
@@ -641,7 +645,7 @@ $("#hintButton").addEventListener("click", () => {
 
 $("#undoButton").addEventListener("click", () => {
   if (botThinking) return;
-  if (playGame.undo()) { if (playGame.turn === "b" && playGame.history.length) playGame.undo(); moveStory.splice(-2); playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
+  if (playGame.undo()) { if (playGame.turn === "b" && playGame.history.length) playGame.undo(); whitCaptureStreak = 0; moveStory.splice(-2); playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
 });
 
 $("#newGameButton").addEventListener("click", newGame);
@@ -651,6 +655,7 @@ $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTh
 $("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
+  whitCaptureStreak = 0;
   playGame = new ChessGame(); playSelected = null; playLegal = []; playHint = []; moveStory = []; botThinking = false; gameXP = 0;
   Object.keys(missions).forEach(key => delete missions[key]); Object.assign(missions, { center: false, develop: false, castle: false });
   setCoach("🎯", "First mission: own the center!", "Try moving the pawn in front of your king or queen two squares. That opens paths for your bishops and queen."); renderPlay();
