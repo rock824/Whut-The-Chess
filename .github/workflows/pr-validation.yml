@@ -55,3 +55,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://chess:test-only@localhost:5432/chess_test
         run: python -m pytest tests
+      - name: Rehearse failed backup and restore into an empty PostgreSQL database
+        env:
+          TEST_SERVICE: ${{ job.services.postgres.id }}
+        run: bash tests/restore-drill.sh
