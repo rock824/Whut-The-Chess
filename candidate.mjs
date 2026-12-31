@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 // Only export the reviewed web files from one immutable revision.
 const assets = ["index.html","404.html","styles.css","config.js","app.js","engine.js",
-  "strategy-data.js","practice.js","coach-whit.js","whit-knight.svg"];
+  "strategy-data.js","practice.js","coach-whit.js","sw.js","manifest.webmanifest",
+  "knight-192.png","knight-512.png","whit-knight.svg"];
 const git = (...args) => execFileSync("git", ["-c", "core.autocrlf=false", ...args]);
 const commit = git("rev-parse","HEAD").toString().trim();
 const files = assets.map(name => [name, git("show",commit + ":" + name)]);

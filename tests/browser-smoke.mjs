@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 const root = process.env.CHESS_ROOT || process.cwd();
-const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json"};
+const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
 const server = createServer(async (req,res)=>{
   const pathname = new URL(req.url,"http://localhost").pathname;
-  if (!/^\/[\w.-]+\.(?:html|css|js|svg)$/.test(pathname) && pathname !== "/") {
+  if (!/^\/[\w.-]+\.(?:html|css|js|svg|webmanifest|png)$/.test(pathname) && pathname !== "/") {
     res.writeHead(404); res.end(); return;
   }
   const path = join(root, pathname === "/" ? "index.html" : pathname.slice(1));
@@ -245,6 +245,25 @@ try {
   await challenges.click();
   assert.match(await page.locator("#reviewCount").innerText(),/1 puzzle to review/);
   assert.match(await page.locator("#dailyStart").innerText(),/15 XP/);
+  if (engine === chromium) {
+    await page.waitForFunction(() => navigator.serviceWorker?.controller, null, {timeout:8000});
+    const cached = await page.evaluate(async () => {
+      const keys = (await caches.keys()).filter(name => name.startsWith("whit-chess:"));
+      const requests = await (await caches.open(keys[0])).keys();
+      return requests.map(r => r.url).sort();
+    });
+    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","practice.js",
+      "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"]
+      .map(file => url + file).sort());
+    await page.context().setOffline(true);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#offlineNotice").waitFor({state:"visible"});
+    await page.locator('#playBoard [data-index="52"]').click();
+    await page.locator('#playBoard [data-index="36"]').click();
+    await page.waitForFunction(() => document.querySelectorAll("#moveLog .move-number").length === 2);
+    await page.context().setOffline(false);
+    console.log("Offline reload, cache allowlist and coach reply passed");
+  }
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });

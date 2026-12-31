@@ -1147,3 +1147,16 @@ async function startApp() {
 }
 
 startApp();
+
+function networkStatus() {
+  $("#offlineNotice").hidden = navigator.onLine;
+}
+networkStatus();
+window.addEventListener("online", networkStatus);
+window.addEventListener("offline", networkStatus);
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {
+    // Storage restrictions must never prevent a normal online match.
+    console.warn("Offline play is unavailable in this browser.");
+  });
+}

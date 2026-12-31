@@ -275,3 +275,5 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
   .daily-card h2 { font-size:1.18rem }
   .practice-strip .action { padding:10px 15px }
 }
+
+.offline-note { padding:12px 16px; border-radius:15px; background:#ffe497; color:#39275a; font-weight:700 }
