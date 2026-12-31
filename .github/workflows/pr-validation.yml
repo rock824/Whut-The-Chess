@@ -63,5 +63,10 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
-      - name: Verify account sync in two isolated Chrome contexts with the real API
+      - name: Build a disposable API image and install the test inbox
+        run: |
+          pip install aiosmtpd==1.4.6
+          docker build -t chess-api:rehearsal backend
+          docker image inspect chess-api:rehearsal --format '{{.Id}}'
+      - name: Rehearse account sync and email recovery with Chrome and the containerized API
         run: node tests/account-e2e.mjs
