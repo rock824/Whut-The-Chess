@@ -757,8 +757,7 @@ $("#hintButton").addEventListener("click", () => {
   if (botThinking || playGame.turn !== "w" || playGame.status().over) return;
   const move = bestMove(playGame, 2); if (!move) return;
   playHint = [move.from, move.to];
-  const after = playGame.clone();
-  after.applyUnchecked(move);
+  const after = playGame.preview(move);
   const outcome = after.status();
   let reason = "Which squares does your " + pieceName(move.piece) + " control after this move?";
   if (outcome.type === "checkmate") reason = "This is checkmate. The king cannot escape, block, or capture its way out.";

@@ -76,8 +76,31 @@ for (let i = 0; i < 2; i++) {
   for (const pair of ["g1f3","g8f6","f3g1","f6g8"]) assert.ok(repeat.move(pair.slice(0,2),pair.slice(2)));
 }
 assert.match(repeat.status().reason, /three times/);
+assert.equal(bestMove(repeat), null);
 repeat.undo();
 assert.equal(repeat.status().over,false);
+// The losing side can save the game by repeating instead of playing on.
+const escape = new ChessGame("4k1n1/8/8/8/8/8/8/3QK1N1 w - - 0 1");
+for (const code of ["g1f3","g8f6","f3g1","f6g8","g1f3","g8f6","f3g1"]) {
+  assert.ok(escape.move(code.slice(0,2),code.slice(2)));
+}
+const originalHistory = structuredClone(escape.history);
+const savingMove = bestMove(escape, 2);
+assert.equal(moveCode(savingMove), "f6g8");
+assert.match(escape.preview(savingMove).status().reason, /three times/);
+assert.deepEqual(escape.history, originalHistory);
+assert.equal(escape.status().over, false);
+
+function perft(position, depth) {
+  const moves = position.moves();
+  if (depth === 1) return moves.length;
+  return moves.reduce((sum, move) => {
+    const next = position.clone();
+    next.applyUnchecked(move);
+    return sum + perft(next, depth - 1);
+  }, 0);
+}
+assert.equal(perft(new ChessGame(),4),197281);
 const blackMate = new ChessGame("5rk1/6pp/8/8/8/8/6PP/7K b - - 0 1");
 for (const level of ["pet","pawnawan","knight","force","jedi"]) {
   const start = performance.now();

@@ -258,6 +258,17 @@ export class ChessGame {
     return legal;
   }
 
+  // The caller already generated a legal move. Keep previous positions for
+  // draw detection without rebuilding the list of legal moves at each branch.
+  preview(move, legal) {
+    const next = this.clone();
+    next.applyUnchecked(move);
+    if (next.halfmove > 0) {
+      next.history = this.history.concat({ ...this.snapshot(), positionKey: this.repetitionKey(legal) });
+    }
+    return next;
+  }
+
   repetitionKey(legal) {
     const ep = this.ep !== null && (legal ?? this.moves()).some(move => move.enPassant) ? this.ep : "-";
     return this.board.map(piece => piece || ".").join("") + this.turn + this.castling + ep;
@@ -268,7 +279,7 @@ export class ChessGame {
     if (!legal.length) return { over: true, type: "stalemate", winner: null };
     const draw = reason => ({ over: true, type: "draw", winner: null, reason });
     if (this.halfmove >= 100) return draw("Fifty moves per side without a pawn move or capture.");
-    if (this.history.length >= 8) {
+    if (this.halfmove >= 8 && this.history.length >= 8) {
       const key = this.repetitionKey(legal);
       if (this.history.filter(entry => entry.positionKey === key).length >= 2)
         return draw("The same position occurred three times.");
@@ -318,7 +329,7 @@ export function bestMove(game, depth = 2) {
     if (position.turn === "w") {
       let value = -Infinity;
       for (const move of legal) {
-        const next = position.clone(); next.applyUnchecked(move);
+        const next = position.preview(move, legal);
         value = Math.max(value, search(next, remaining - 1, alpha, beta));
         alpha = Math.max(alpha, value); if (alpha >= beta) break;
       }
@@ -326,19 +337,18 @@ export function bestMove(game, depth = 2) {
     }
     let value = Infinity;
     for (const move of legal) {
-      const next = position.clone(); next.applyUnchecked(move);
+      const next = position.preview(move, legal);
       value = Math.min(value, search(next, remaining - 1, alpha, beta));
       beta = Math.min(beta, value); if (alpha >= beta) break;
     }
     return value;
   };
   const legal = game.moves();
-  if (!legal.length) return null;
+  if (game.status(legal).over) return null;
   let choice = null, bound = -Infinity;
   const sign = rootColor === "w" ? 1 : -1;
   for (const move of legal) {
-    const next = game.clone();
-    next.applyUnchecked(move);
+    const next = game.preview(move, legal);
     const score = sign * search(next, Math.max(0, depth - 1),
       sign === 1 ? bound : -Infinity, sign === -1 ? -bound : Infinity);
     if (score > bound) { bound = score; choice = move; }
@@ -357,8 +367,7 @@ export function coachMove(game, level, random = Math.random) {
   }
   if (level === "knight") {
     const move = bestMove(game, 1);
-    const next = game.clone();
-    next.applyUnchecked(move);
+    const next = game.preview(move, legal);
     return next.status().type === "checkmate" || random() < .72 ? move : pick(legal);
   }
   return bestMove(game, level === "jedi" ? 3 : 2);
