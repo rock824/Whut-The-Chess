@@ -35,7 +35,13 @@ document.querySelector("main").before(strip);
 const overlay = document.createElement("div");
 overlay.className = "whit-toasty";
 overlay.setAttribute("role", "status");
-overlay.innerHTML = '<img src="whit-knight.svg" alt="" width="64" height="64"><strong></strong>';
+overlay.innerHTML = `<span class="whit-medal" aria-hidden="true"><img src="whit-knight.svg" alt="" width="68" height="68">
+  <svg viewBox="0 0 96 96"><g fill="#ffdf77">
+    <path d="m13 12 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>
+    <path d="m81 3 3 10 10 3-10 3-3 10-3-10-10-3 10-3Z"/>
+    <path d="m76 68 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>
+  </g></svg></span>
+  <span class="whit-caption"><small></small><strong></strong></span>`;
 document.body.append(overlay);
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const setting = document.getElementById("whit-reactions-enabled");
@@ -44,7 +50,9 @@ const tip = document.getElementById("whit-coach-tip");
 let timer, lastReactionAt = 0, tipIndex = 0;
 function cancel() {
   clearTimeout(timer);
-  overlay.classList.remove("whit-toasty-active");
+  overlay.classList.remove("whit-toasty-active", "whit-lower");
+  overlay.querySelector("small").textContent = "";
+  overlay.removeAttribute("data-scene");
   overlay.querySelector("strong").textContent = "";
 }
 function updateSetting() {
@@ -68,6 +76,12 @@ const lines = {
   brilliant: "What a move!", hint: "Look for a forcing move.",
   blunder: "Pause and check your king.", toasty: "Toasty!"
 };
+const scenes = {
+  promotion: ["crown","Promotion"], checkmate: ["crown","Checkmate"],
+  puzzle: ["spark","Tactics"], captureStreak: ["spark","Capture streak"],
+  defeat: ["reflect","New game"], blunder: ["reflect","Take a look"],
+  toasty: ["spark","Coach Whit"]
+};
 function react(type) {
   if (!cinematicReactionsEnabled || !Object.hasOwn(lines, type)) return;
   if (type === "capture" && Date.now() - lastReactionAt < 8000) return;
@@ -77,9 +91,23 @@ function react(type) {
     tip.textContent = lines[type];
     return;
   }
+  const [scene, heading] = scenes[type] || ["move","Coach Whit"];
+  overlay.dataset.scene = scene;
+  overlay.querySelector("small").textContent = heading;
   overlay.querySelector("strong").textContent = lines[type];
+  // Replaying a second achievement replaces the first, including its animation.
+  void overlay.offsetWidth;
   overlay.classList.add("whit-toasty-active");
-  timer = setTimeout(cancel, 1650);
+  const board = document.querySelector(".view.active .board")?.getBoundingClientRect();
+  if (board && board.top < overlay.offsetHeight + 18 && board.bottom > 0) {
+    if (board.bottom + overlay.offsetHeight + 18 <= innerHeight) overlay.classList.add("whit-lower");
+    else if (board.right + overlay.offsetWidth + 18 > innerWidth && type !== "toasty") {
+      tip.textContent = lines[type];
+      cancel();
+      return;
+    }
+  }
+  timer = setTimeout(cancel, 1850);
 }
 preview.onclick = () => react("toasty");
 document.addEventListener("whit:reaction", event => react(event.detail?.type));
@@ -88,7 +116,7 @@ document.addEventListener("whit:sparta", () => react("brilliant"));
 document.addEventListener("whit:cancel", cancel);
 motion.addEventListener("change", cancel);
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
   cancel();
   if (!coach.hidden) {
     if (coach.contains(document.activeElement)) toggle.focus();

@@ -112,6 +112,11 @@ try {
   await page.locator("#whit-reactions-enabled").check();
   await preview.click();
   assert.equal(await page.locator(".whit-toasty-active").count(),1);
+  assert.equal(await page.locator(".whit-toasty").getAttribute("data-scene"),"spark");
+  if (process.env.CHESS_SHOTS) {
+    await page.waitForTimeout(550);
+    await page.screenshot({path:"../reactions.png"});
+  }
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".whit-toasty-active").count(),0);
   await page.emulateMedia({reducedMotion:"reduce"});
