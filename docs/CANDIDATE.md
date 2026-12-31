@@ -24,6 +24,12 @@ Adaptive starts at Knight. Two consecutive wins or losses in adaptive games at t
 
 See the [WVFS review](WVFS_AUDIT.md) for automated coverage and manual gates.
 
+## Review and export
+
+Select Review moves. When Coach Whit chooses a different move, preview it and step through a possible response. Back, Next and the slider return to the original timeline. Download game exports the full live match in PGN even from a preview. Player names are generic. The file stays on the device unless shared.
+
+Force of Nature and Jedi Mustard search in a module worker. Undo, restart, account changes and difficulty changes cancel pending searches. Worker errors or timeouts fall back to the same engine on the main thread. Test these paths offline and monitor responsiveness on older hardware.
+
 ## Artwork and sound review
 
 Whit Originals uses inline vector silhouettes. Existing saved themes stay selected. Check piece recognition and board travel in both themes, plus the text pieces in forced colors. Verify the Coach Whit reaction preview, reduced motion and dismissal on a small screen.

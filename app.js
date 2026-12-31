@@ -1,6 +1,6 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
 import { positions } from "./positions.js";
-import { analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
+import { exportPGN, analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
@@ -598,6 +598,7 @@ async function handleAccountLink() {
   activeResetToken = params.get("reset-pin");
   if (!verificationToken && !activeResetToken) return;
   $("#profileModal").hidden = false;
+  $(".profile-close").focus();
   if (activeResetToken) {
     showResetPinPanel("Reset link accepted. Choose a new six-digit PIN.");
     return;
@@ -611,7 +612,28 @@ async function handleAccountLink() {
 }
 
 $("#profileButton").addEventListener("click", () => { $("#profileModal").hidden = false; (state.player ? $("#profileName") : $("#loginUsername")).focus(); });
-$$('[data-close-profile]').forEach(control => control.addEventListener("click", () => { $("#profileModal").hidden = true; }));
+function closeProfile() {
+  $("#profileModal").hidden = true;
+  $("#profileButton").focus();
+}
+$$('[data-close-profile]').forEach(control => control.addEventListener("click", closeProfile));
+document.addEventListener("keydown", event => {
+  const modal = $("#profileModal");
+  if (modal.hidden || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    closeProfile();
+  } else if (event.key === "Tab") {
+    const controls = [...modal.querySelectorAll("button,input,select,textarea,a[href],[tabindex]")]
+      .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (!controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+}, true);
 $("#loginForm").addEventListener("submit", event => submitProfileForm(event, "login"));
 $("#registerForm").addEventListener("submit", event => submitProfileForm(event, "register"));
 $("#profileForm").addEventListener("submit", savePlayerProfile);
@@ -812,8 +834,30 @@ function showInsight(index) {
   const ply = index % 2 ? index : index - 1;
   const box = $("#insight");
   box.hidden = ply < 1;
+  const compare = $("#compareLine");
+  compare.hidden = ply < 1;
+  compare.textContent = "Show Coach’s move";
+  compare.onclick = null;
   if (box.hidden) return;
   const note = analyzeTurn(playGame, ply);
+  compare.hidden = notation(note.played) === notation(note.alternative);
+  const start = new ChessGame();
+  start.restore(playGame.history[ply - 1]);
+  start.history = playGame.history.slice(0, ply - 1);
+  let preview = start;
+  let phase = 0;
+  compare.onclick = () => {
+    if (phase === 2) return showPosition(index);
+    const move = phase === 0 ? note.alternative : note.bestReply;
+    preview = preview.preview(move);
+    renderBoard($("#reviewBoard"), preview.board, {lastMove:move});
+    $("#reviewStatus").textContent = (phase ? "Possible reply" : "Coach’s move") + " · " + describeMove(move);
+    $("#insightTitle").textContent = "Practice line · move " + ((ply + 1) / 2);
+    $("#insightReason").textContent = "You played " + describeMove(note.played) + ". Compare the threats after " + describeMove(note.alternative) + ".";
+    $("#insightLine").textContent = preview.status().type === "checkmate" ? "Checkmate!" : "Your game is unchanged.";
+    phase = phase || !note.bestReply ? 2 : 1;
+    compare.textContent = phase === 1 ? "Show possible reply" : "Back to your game";
+  };
   $("#insightTitle").textContent = "Your move " + ((ply + 1) / 2) + " · " + describeMove(note.played);
   $("#insightReason").textContent = note.reason;
   $("#insightLine").textContent = [
@@ -1107,6 +1151,15 @@ $("#reviewButton").onclick = () => {
 reviewStep.oninput = () => showPosition(reviewStep.valueAsNumber);
 $("#reviewPrev").onclick = () => showPosition(reviewStep.valueAsNumber - 1);
 $("#reviewNext").onclick = () => showPosition(reviewStep.valueAsNumber + 1);
+$("#savePGN").onclick = () => {
+  const link = document.createElement("a");
+  link.download = "Whit-the-Chess.pgn";
+  link.href = URL.createObjectURL(new Blob([exportPGN(playGame)], {type:"application/x-chess-pgn"}));
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+};
 $("#reviewClose").onclick = () => $("#reviewDialog").close();
 
 function renderMoveLog() {

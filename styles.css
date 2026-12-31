@@ -376,3 +376,6 @@ html[data-theme="dark"] .plan-box span { color:#7df4d2 }
 .coord::before { content:attr(data-coordinate) }
 
 html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-card .done span { color:#7df4d2 }
+
+#savePGN { margin-bottom:12px }
+#compareLine[hidden] { display:none }

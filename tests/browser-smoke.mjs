@@ -162,6 +162,26 @@ try {
   assert.match(await page.locator("#reviewStatus").innerText(), /Starting position/);
   await page.locator("#reviewNext").click();
   assert.match(await page.locator("#reviewStatus").innerText(), /e2 to e4/);
+  const compare = page.locator("#compareLine");
+  for (let i=0; i<6 && !await compare.isVisible(); i++) await page.click("#reviewNext");
+  const position = () => page.locator("#reviewBoard .square").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("aria-label")));
+  const actual = await position();
+  await compare.click();
+  assert.notDeepEqual(await position(),actual);
+  await compare.click();
+  assert.match(await page.innerText("#reviewStatus"),/Possible reply/);
+  if (engine === chromium) {
+    const pending = page.waitForEvent("download");
+    await page.click("#savePGN");
+    const file = await pending;
+    assert.equal(file.suggestedFilename(),"Whit-the-Chess.pgn");
+    const {readFile} = await import("node:fs/promises");
+    const pgn = await readFile(await file.path(),"utf8");
+    assert.match(pgn,/1\. e4 .*4\. O-O .* \*/);
+    assert.ok(!pgn.includes("@"));
+  }
+  await compare.click();
+  assert.deepEqual(await position(),actual);
   await page.keyboard.press("Escape");
   assert.deepEqual(await livePosition(),beforeReview);
   assert.equal(await xp(),earned);

@@ -1,4 +1,4 @@
-import { ChessGame, moveCode, bestMove, evaluate } from "./engine.js";
+import { ChessGame, indexToSquare, moveCode, bestMove, evaluate } from "./engine.js";
 
 export const tiers = ["pet","pawnawan","knight","force","jedi"];
 export const slotFor = owner => "whit:match:1:" + (owner ? "player:" + owner : "guest");
@@ -50,7 +50,7 @@ export function analyzeTurn(game, ply) {
   else if (loss >= 100 && alternative.captured) reason = "There was a stronger capture. Compare what each side can take back.";
   else if (loss >= 100) reason = "Another move scored better after a reply. Compare the threats and piece safety.";
   else reason = "This move held up well against the reply Coach Whit found.";
-  return { played, alternative, reply:actual.reply, loss, reason, sound:loss < 100 };
+  return { played, alternative, reply:actual.reply, bestReply:best.reply, loss, reason, sound:loss < 100 };
 }
 
 export function nextTier(index, results) {
@@ -75,4 +75,52 @@ export function recordResult(previous, status, grades, tier, adaptive) {
   stats.recent = [...stats.recent, { outcome, accuracy, tier, adaptive }].slice(-10);
   if (adaptive) stats.tier = nextTier(tier, stats.recent);
   return stats;
+}
+
+function algebraic(game, move) {
+  const target = indexToSquare(move.to);
+  const origin = indexToSquare(move.from);
+  const piece = move.piece.toUpperCase();
+  if (move.castle) return move.castle === "king" ? "O-O" : "O-O-O";
+  let prefix = "";
+  if (piece === "P") {
+    if (move.captured) prefix = origin[0];
+  } else {
+    prefix = piece;
+    const rivals = game.moves().filter(m => m.piece === move.piece &&
+      m.to === move.to && m.from !== move.from).map(m => indexToSquare(m.from));
+    if (rivals.length) {
+      if (rivals.every(square => square[0] !== origin[0])) prefix += origin[0];
+      else if (rivals.every(square => square[1] !== origin[1])) prefix += origin[1];
+      else prefix += origin;
+    }
+  }
+  return prefix + (move.captured ? "x" : "") + target +
+    (move.promotion ? "=" + move.promotion.toUpperCase() : "");
+}
+
+// Only standard-start matches are played here. Keep account and device details out.
+export function exportPGN(game) {
+  const status = game.status();
+  const result = !status.over ? "*" : !status.winner ? "1/2-1/2" :
+    status.winner === "w" ? "1-0" : "0-1";
+  const tags = { Event:"Whit the Chess", Site:"?", Date:"????.??.??", Round:"?",
+    White:"Player", Black:"Coach Whit", Result:result };
+  const headers = Object.entries(tags).map(([k,v]) => '[' + k + ' "' + v + '"]').join("\n");
+  const replay = new ChessGame();
+  const moves = [];
+  for (const move of line(game)) {
+    if (replay.turn === "w") moves.push(replay.fullmove + ".");
+    const text = algebraic(replay, move);
+    replay.move(move.from, move.to, move.promotion);
+    moves.push(text + (replay.inCheck() ? (replay.moves().length ? "+" : "#") : ""));
+  }
+  moves.push(result);
+  const rows = [""];
+  for (const token of moves) {
+    if (rows.at(-1).length + token.length >= 80) rows.push("");
+    const i = rows.length - 1;
+    rows[i] += (rows[i] ? " " : "") + token;
+  }
+  return headers + "\n\n" + rows.join("\n") + "\n\n";
 }

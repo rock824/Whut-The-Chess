@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { analyzeTurn, nextTier, recordResult, restoreMatch, notation, line, slotFor } from "../match.js";
+import { exportPGN, analyzeTurn, nextTier, recordResult, restoreMatch, notation, line, slotFor } from "../match.js";
 
 const saved = {version:1, credits:[], level:"knight", moves:["e2e4","a7a6","e4e5","d7d5"]};
 assert.notEqual(slotFor("guest"),slotFor(null));
@@ -32,3 +32,14 @@ assert.equal(stats.best,14);
 assert.equal(stats.recent.length,10);
 assert.equal(recordResult(stats,win,[0],0,false).tier,4);
 console.log("Analysis, results, trend length and adaptive thresholds passed.");
+
+assert.match(exportPGN(mate), /1\. f3 e5 2\. g4 Qh4# 0-1/);
+assert.match(exportPGN(promoted), /hxg7 Rb8 5\. gxh8=N \*/);
+const epGame = restoreMatch({...saved,moves:[...saved.moves,"e5d6"]});
+assert.match(exportPGN(epGame), /3\. exd6 \*/);
+const knights = restoreMatch({...saved,moves:["g1f3","b8c6","d2d3","e7e5","b1d2"]});
+assert.match(exportPGN(knights), /3\. Nbd2 \*/);
+const draw = restoreMatch({...saved,moves:Array(2).fill(["g1f3","g8f6","f3g1","f6g8"]).flat()});
+assert.match(exportPGN(draw), /Ng8 1\/2-1\/2/);
+assert.equal(draw.history.length,8);
+console.log("PGN notation, promotions, en passant, disambiguation and results passed.");
