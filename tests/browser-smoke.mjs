@@ -141,6 +141,32 @@ try {
   assert.equal(await page.locator("#missionProgress").innerText(),"2 / 3");
   await play(60,62);
   assert.equal(await xp(),earned,"undo and replay cannot duplicate mission or move XP");
+  await page.locator('.nav-tab[data-view-target="openings"]').click();
+  const strategies = await page.evaluate(() => {
+    const board = () => [...document.querySelectorAll("#openingBoard .square")]
+      .map(square => square.querySelector(".piece")?.textContent || ".").join("|");
+    const next = document.querySelector("#openingNext");
+    let lines = 0, moves = 0;
+    for (const tab of document.querySelectorAll("[data-strategy]")) {
+      tab.click();
+      const indices = [...document.querySelectorAll("[data-opening]")].map(el => el.dataset.opening);
+      for (const index of indices) {
+        document.querySelector('[data-opening="' + index + '"]').click();
+        lines++;
+        let step = 0;
+        while (!next.disabled) {
+          const before = board();
+          next.click();
+          if (++step > 80 || board() === before)
+            throw new Error(document.querySelector("#openingName").textContent + " stalled at " + step);
+          moves++;
+        }
+      }
+    }
+    return {lines,moves};
+  });
+  assert.equal(strategies.lines,44);
+  console.log("Strategy Lab",strategies);
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });
