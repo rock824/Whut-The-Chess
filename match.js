@@ -22,7 +22,7 @@ export function restoreMatch(data) {
 }
 
 // Compare two legal continuations using the same two-ply horizon as the hint.
-// Scores are from White's perspective. Never alter the live board or history.
+// Raw engine scores are from White's perspective. Never alter the live board or history.
 function scoreLine(position, move) {
   let after = position.preview(move);
   const reply = bestMove(after, 1);
@@ -41,11 +41,12 @@ export function analyzeTurn(game, ply) {
   const alternative = bestMove(before, 2);
   const actual = scoreLine(before, played);
   const best = notation(played) === notation(alternative) ? actual : scoreLine(before, alternative);
-  const loss = Math.max(0, best.value - actual.value);
+  const sign = before.turn === "w" ? 1 : -1;
+  const loss = Math.max(0, sign * (best.value - actual.value));
   let reason;
-  if (actual.value === 100000) reason = "Checkmate. The king has no safe reply.";
-  else if (best.value === 100000) reason = "You had mate in one. Look for a check that covers every escape.";
-  else if (actual.value === -100000 && loss > 0) reason = "This allowed checkmate on the next move. Look for a way to protect your king.";
+  if (sign * actual.value === 100000) reason = "Checkmate. The king has no safe reply.";
+  else if (sign * best.value === 100000) reason = "You had mate in one. Look for a check that covers every escape.";
+  else if (sign * actual.value === -100000 && loss > 0) reason = "This allowed checkmate on the next move. Look for a way to protect your king.";
   else if (loss >= 100 && actual.reply?.captured) reason = "Your opponent could take material. Check which pieces would be left unprotected.";
   else if (loss >= 100 && alternative.captured) reason = "There was a stronger capture. Compare what each side can take back.";
   else if (loss >= 100) reason = "Another move scored better after a reply. Compare the threats and piece safety.";
@@ -61,12 +62,12 @@ export function nextTier(index, results) {
   return index;
 }
 
-export function recordResult(previous, status, grades, tier, adaptive) {
+export function recordResult(previous, status, grades, tier, adaptive, side = "w") {
   const stats = { win:0, loss:0, draw:0, streak:0, best:0, accurate:0, moves:0,
     tier:2, recent:[], ...previous };
-  const outcome = status.winner === "w" ? "win" : status.winner === "b" ? "loss" : "draw";
+  const outcome = !status.winner ? "draw" : status.winner === side ? "win" : "loss";
   const accurate = grades.filter(loss => loss < 100).length;
-  const accuracy = Math.round(100 * accurate / grades.length);
+  const accuracy = grades.length ? Math.round(100 * accurate / grades.length) : 0;
   stats[outcome]++;
   stats.streak = outcome === "win" ? stats.streak + 1 : 0;
   stats.best = Math.max(stats.best, stats.streak);
@@ -100,12 +101,12 @@ function algebraic(game, move) {
 }
 
 // Only standard-start matches are played here. Keep account and device details out.
-export function exportPGN(game) {
+export function exportPGN(game, side = "w") {
   const status = game.status();
   const result = !status.over ? "*" : !status.winner ? "1/2-1/2" :
     status.winner === "w" ? "1-0" : "0-1";
   const tags = { Event:"Whit the Chess", Site:"?", Date:"????.??.??", Round:"?",
-    White:"Player", Black:"Coach Whit", Result:result };
+    White:side === "w" ? "Player" : "Coach Whit", Black:side === "b" ? "Player" : "Coach Whit", Result:result };
   const headers = Object.entries(tags).map(([k,v]) => '[' + k + ' "' + v + '"]').join("\n");
   const replay = new ChessGame();
   const moves = [];

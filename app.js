@@ -678,8 +678,12 @@ function renderBoard(element, board, options = {}) {
   const animate = lastMove && element.renderedMove !== lastMove;
   element.renderedMove = lastMove;
   let rank;
-  board.forEach((piece, index) => {
-    if (index % 8 === 0) {
+  const reverse = element.id === "playBoard" ? flipped : element.id === "reviewBoard" && reviewSide === "b";
+  element.dataset.reverse = String(reverse);
+  board.forEach((_, visual) => {
+    const index = reverse ? 63 - visual : visual;
+    const piece = board[index];
+    if (visual % 8 === 0) {
       rank = document.createElement("div");
       rank.setAttribute("role", "row");
       element.append(rank);
@@ -691,7 +695,7 @@ function renderBoard(element, board, options = {}) {
     square.setAttribute("role", "gridcell");
     square.setAttribute("aria-selected", String(index === selected));
     square.setAttribute("aria-disabled", String(!onClick));
-    if (onClick) square.tabIndex = index === (focusedSquare ?? selected ?? 60) ? 0 : -1;
+    if (onClick) square.tabIndex = index === (focusedSquare ?? selected ?? (reverse ? 4 : 60)) ? 0 : -1;
     square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ", empty"}${index === selected ? ", selected" : ""}${legal.some(item => item.to === index) ? ", legal destination" : ""}${hint.includes(index) ? ", suggested move" : ""}${target === index ? ", target" : ""}${lastMove?.to === index ? ", last move" : ""}`);
     if (index === selected) square.classList.add("selected");
     const move = legal.find(item => item.to === index);
@@ -705,14 +709,14 @@ function renderBoard(element, board, options = {}) {
         square.classList.add("just-moved");
         const dx = lastMove.from % 8 - index % 8;
         const dy = Math.floor(lastMove.from / 8) - row;
-        token.style.setProperty("--start-x", dx * 100 + "%");
-        token.style.setProperty("--start-y", dy * 100 + "%");
+        token.style.setProperty("--start-x", dx * (reverse ? -100 : 100) + "%");
+        token.style.setProperty("--start-y", dy * (reverse ? -100 : 100) + "%");
         if (lastMove.captured) square.classList.add("took-piece");
       }
     }
     if (target === index) { const star = document.createElement("span"); star.className = "piece"; star.textContent = "⭐"; square.append(star); }
-    if (labels && col === 0) { const label = document.createElement("span"); label.className = "coord rank"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = 8 - row; square.append(label); }
-    if (labels && row === 7) { const label = document.createElement("span"); label.className = "coord file"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = FILES[col]; square.append(label); }
+    if (labels && visual % 8 === 0) { const label = document.createElement("span"); label.className = "coord rank"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = 8 - row; square.append(label); }
+    if (labels && visual >= 56) { const label = document.createElement("span"); label.className = "coord file"; label.setAttribute("aria-hidden","true"); label.dataset.coordinate = FILES[col]; square.append(label); }
     if (onClick) square.addEventListener("click", () => onClick(index)); else square.disabled = true;
     rank.append(square);
   });
@@ -728,13 +732,14 @@ playBoardElement.addEventListener("keydown", event => {
   const delta = directions[event.key];
   if (!delta && event.key !== "Home" && event.key !== "End") return;
   event.preventDefault();
-  const index = Number(square.dataset.index);
+  const orient = n => playBoardElement.dataset.reverse === "true" ? 63 - n : n;
+  const index = orient(Number(square.dataset.index));
   const row = Math.floor(index/8), col = index%8;
   const target = event.key === "Home" ? row*8 : event.key === "End" ? row*8+7 :
     Math.max(0,Math.min(7,row+delta[0]))*8 + Math.max(0,Math.min(7,col+delta[1]));
   if (target === index) return;
   square.tabIndex = -1;
-  const next = playBoardElement.querySelector(`[data-index="${target}"]`);
+  const next = playBoardElement.querySelector(`[data-index="${orient(target)}"]`);
   if (next) { next.tabIndex = 0; next.focus(); }
 });
 }
@@ -762,6 +767,10 @@ $$('[data-view-target]').forEach(button => button.addEventListener("click", () =
 
 // Play mode
 let playGame = new ChessGame();
+let playerSide = "w", flipped = false;
+const firstPly = side => side === "b" ? 2 : 1;
+const playerMoves = () => Math.floor((playGame.history.length + (playerSide === "w" ? 1 : 0)) / 2);
+let reviewGame, reviewSide;
 let playSelected = null;
 let playLegal = [];
 let playHint = [];
@@ -831,7 +840,7 @@ function describeMove(move) {
     (move.promotion ? " = " + pieceName(move.promotion) : "");
 }
 function showInsight(index) {
-  const ply = index % 2 ? index : index - 1;
+  const ply = index % 2 === firstPly(reviewSide) % 2 ? index : index - 1;
   const box = $("#insight");
   box.hidden = ply < 1;
   const compare = $("#compareLine");
@@ -839,11 +848,11 @@ function showInsight(index) {
   compare.textContent = "Show Coach’s move";
   compare.onclick = null;
   if (box.hidden) return;
-  const note = analyzeTurn(playGame, ply);
+  const note = analyzeTurn(reviewGame, ply);
   compare.hidden = notation(note.played) === notation(note.alternative);
   const start = new ChessGame();
-  start.restore(playGame.history[ply - 1]);
-  start.history = playGame.history.slice(0, ply - 1);
+  start.restore(reviewGame.history[ply - 1]);
+  start.history = reviewGame.history.slice(0, ply - 1);
   let preview = start;
   let phase = 0;
   compare.onclick = () => {
@@ -852,13 +861,13 @@ function showInsight(index) {
     preview = preview.preview(move);
     renderBoard($("#reviewBoard"), preview.board, {lastMove:move});
     $("#reviewStatus").textContent = (phase ? "Possible reply" : "Coach’s move") + " · " + describeMove(move);
-    $("#insightTitle").textContent = "Practice line · move " + ((ply + 1) / 2);
+    $("#insightTitle").textContent = "Practice line · move " + Math.ceil(ply / 2);
     $("#insightReason").textContent = "You played " + describeMove(note.played) + ". Compare the threats after " + describeMove(note.alternative) + ".";
     $("#insightLine").textContent = preview.status().type === "checkmate" ? "Checkmate!" : "Your game is unchanged.";
     phase = phase || !note.bestReply ? 2 : 1;
     compare.textContent = phase === 1 ? "Show possible reply" : "Back to your game";
   };
-  $("#insightTitle").textContent = "Your move " + ((ply + 1) / 2) + " · " + describeMove(note.played);
+  $("#insightTitle").textContent = "Your move " + Math.ceil(ply / 2) + " · " + describeMove(note.played);
   $("#insightReason").textContent = note.reason;
   $("#insightLine").textContent = [
     note.reply && "Possible reply " + describeMove(note.reply),
@@ -868,7 +877,7 @@ function showInsight(index) {
 
 function keyPly() {
   const worst = Math.max(...grades);
-  return worst >= 100 ? grades.indexOf(worst) * 2 + 1 : Math.max(1, grades.length * 2 - 1);
+  return firstPly(playerSide) + 2 * (worst >= 100 ? grades.indexOf(worst) : Math.max(0, grades.length - 1));
 }
 function updateRecap(status) {
   $("#recap").hidden = !status.over;
@@ -876,7 +885,7 @@ function updateRecap(status) {
   const accuracy = Math.round(100 * grades.filter(loss => loss < 100).length / grades.length);
   $("#matchResult").textContent = $("#turnLabel").textContent + " · " + accuracy + "% accuracy";
   const note = analyzeTurn(playGame, keyPly());
-  $("#keyMove").textContent = "Move " + ((keyPly() + 1) / 2) + " · " + describeMove(note.played) + ". " + note.reason;
+  $("#keyMove").textContent = "Move " + Math.ceil(keyPly() / 2) + " · " + describeMove(note.played) + ". " + note.reason;
 }
 $("#keyReview").onclick = () => {
   $("#reviewButton").click();
@@ -891,7 +900,7 @@ let recorded = false;
 function writeMatch() {
   if (suspendSave || !activeSlot) return;
   const data = JSON.stringify({
-    version:1, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
+    version:1, playerSide, flipped, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
     grades, activeTier, changedLevel, credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
     streak:whitCaptureStreak, visible:moveStory.length
   });
@@ -917,13 +926,16 @@ function openMatch() {
   if (data) {
     try {
       playGame = restoreMatch(data);
-      if (playGame.history.length) {
+      playerSide = data.playerSide === "b" ? "b" : "w";
+      flipped = data.flipped ?? playerSide === "b";
+      $("#sideChoice").value = playerSide;
+      if (playGame.history.length || playerSide === "b") {
         $("#difficultySelect").value = data.level;
         if (Number.isInteger(data.activeTier) && tiers[data.activeTier]) activeTier = data.activeTier;
         changedLevel = data.changedLevel === true;
-        const count = Math.ceil(playGame.history.length / 2);
+        const count = playerMoves();
         grades = Array.from({length:count}, (_,i) =>
-          Number.isFinite(data.grades?.[i]) ? data.grades[i] : analyzeTurn(playGame, i * 2 + 1).loss);
+          Number.isFinite(data.grades?.[i]) ? data.grades[i] : analyzeTurn(playGame, i * 2 + firstPly(playerSide)).loss);
         for (const key of data.credits) creditedMoves.add(key);
         gameXP = creditedMoves.size;
         winAwarded = data.winAwarded === true;
@@ -931,11 +943,11 @@ function openMatch() {
         recorded = data.recorded === true || playGame.status().over;
         whitCaptureStreak = Number.isInteger(data.streak) ? data.streak : 0;
         const moves = line(playGame);
-        for (const move of moves) if (colorOf(move.piece) === "w") trackMission(move);
+        for (const move of moves) if (colorOf(move.piece) === playerSide) trackMission(move);
         moveStory = moves.slice(Math.max(0, moves.length - data.visible)).map(move =>
-          ({ side:colorOf(move.piece) === "w" ? "You" : "Whit", text:prettyMove(move) }));
+          ({ side:colorOf(move.piece) === playerSide ? "You" : "Whit", text:prettyMove(move) }));
         const ended = playGame.status().over;
-        botThinking = !ended && playGame.turn === "b";
+        botThinking = !ended && playGame.turn !== playerSide;
         setCoach("♞", ended ? "Game complete" : "Welcome back!", ended
           ? "Review the final position or start a new game." : "Your moves are restored. Check the last move before you continue.");
         $("#matchSave").textContent = "Restored from this device";
@@ -953,10 +965,10 @@ function renderPlay() {
   renderBoard($("#playBoard"), playGame.board, { selected: playSelected, legal: playLegal, hint: playHint, lastMove: playGame.lastMove, onClick: playClick });
   const status = playGame.status();
   const turnLabel = $("#turnLabel"), turnDot = $("#turnDot");
-  if (status.over) { turnLabel.textContent = status.type === "checkmate" ? (status.winner === "w" ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
+  if (status.over) { turnLabel.textContent = status.type === "checkmate" ? (status.winner === playerSide ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
   else if (botThinking) { turnLabel.textContent = "Coach is thinking…"; turnDot.style.background = "#ffc947"; }
-  else { turnLabel.textContent = playGame.turn === "w" ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === "w" ? "#48c9a6" : "#ffc947"; }
-  $("#undoButton").disabled = playGame.history.length === 0;
+  else { turnLabel.textContent = playGame.turn === playerSide ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === playerSide ? "#48c9a6" : "#ffc947"; }
+  $("#undoButton").disabled = playerMoves() === 0;
   $("#reviewButton").disabled = botThinking || !playGame.history.length;
   renderMoveLog(); updateMissions(); updateRecap(status); showStats();
   writeMatch();
@@ -972,9 +984,10 @@ function choosePromotion(move) {
   $("#promotionTitle").textContent = "Promote on " + indexToSquare(move.to);
   for (const button of $$(".promotion-options button")) {
     const token = button.querySelector("span");
-    token.className = "white";
-    token.textContent = pieceSymbol(button.value);
-    addArtwork(token, button.value);
+    const code = playerSide === "b" ? button.value.toLowerCase() : button.value;
+    token.className = playerSide === "b" ? "black" : "white";
+    token.textContent = pieceSymbol(code);
+    addArtwork(token, code);
   }
   promotionDialog.showModal();
 }
@@ -995,7 +1008,7 @@ for (const button of $$(".promotion-options button")) {
 }
 
 function playClick(index) {
-  if (botThinking || playGame.turn !== "w" || playGame.status().over) return;
+  if (botThinking || playGame.turn !== playerSide || playGame.status().over) return;
   const piece = playGame.board[index];
   if (playSelected !== null) {
     const move = playLegal.find(item => item.to === index);
@@ -1005,7 +1018,7 @@ function playClick(index) {
       return;
     }
   }
-  if (piece && colorOf(piece) === "w") {
+  if (piece && colorOf(piece) === playerSide) {
     playSelected = index; playLegal = playGame.moves(index); playHint = [];
     coachForSelection(piece, new Set(playLegal.map(m => m.to)).size); sound("select"); renderPlay();
   } else { playSelected = null; playLegal = []; renderPlay(); }
@@ -1040,12 +1053,12 @@ function makePlayerMove(move) {
 function scheduleReply() {
   const generation = matchGeneration;
   clearTimeout(botTimer);
-  botTimer = setTimeout(() => { if (generation === matchGeneration && botThinking && playGame.turn === "b") botMove(); }, 460);
+  botTimer = setTimeout(() => { if (generation === matchGeneration && botThinking && playGame.turn !== playerSide) botMove(); }, 460);
 }
 
 function botMove() {
   botTimer = null;
-  if (!botThinking || playGame.turn !== "b" || playGame.status().over) return;
+  if (!botThinking || playGame.turn === playerSide || playGame.status().over) return;
   const level = tiers[effectiveTier()];
   if (!["force","jedi"].includes(level)) return finishReply(coachMove(playGame, level));
   const generation = matchGeneration;
@@ -1109,8 +1122,8 @@ function setCoach(icon, title, text) {
 
 function trackMission(move) {
   const to = indexToSquare(move.to);
-  if (typeOf(move.piece) === "p" && ["d4","e4"].includes(to)) missions.center = true;
-  if (["n","b"].includes(typeOf(move.piece)) && move.from >= 56) missions.develop = true;
+  if (typeOf(move.piece) === "p" && (playerSide === "w" ? ["d4","e4"] : ["d5","e5"]).includes(to)) missions.center = true;
+  if (["n","b"].includes(typeOf(move.piece)) && (playerSide === "w" ? move.from >= 56 : move.from < 8)) missions.develop = true;
   if (move.castle) missions.castle = true;
 }
 
@@ -1126,9 +1139,9 @@ function updateMissions() {
 // Review reads the game's snapshots, independently of the clearable text log.
 const reviewStep = $("#reviewStep");
 function showPosition(step) {
-  const count = playGame.history.length;
+  const count = reviewGame.history.length;
   const index = Math.max(0, Math.min(step, count));
-  const position = playGame.history[index] ?? playGame;
+  const position = reviewGame.history[index] ?? reviewGame;
   const move = position.lastMove;
   renderBoard($("#reviewBoard"), position.board, { lastMove: move });
   reviewStep.value = index;
@@ -1142,9 +1155,12 @@ function showPosition(step) {
   $("#reviewStatus").textContent = label;
   showInsight(index);
 }
-$("#reviewButton").onclick = () => {
-  reviewStep.max = playGame.history.length;
-  showPosition(playGame.history.length);
+$("#reviewButton").onclick = () => openReview(playGame,playerSide);
+function openReview(game,side) {
+  reviewGame = game;
+  reviewSide = side;
+  reviewStep.max = reviewGame.history.length;
+  showPosition(reviewGame.history.length);
   $("#reviewDialog").showModal();
   reviewStep.focus();
 };
@@ -1154,7 +1170,7 @@ $("#reviewNext").onclick = () => showPosition(reviewStep.valueAsNumber + 1);
 $("#savePGN").onclick = () => {
   const link = document.createElement("a");
   link.download = "Whit-the-Chess.pgn";
-  link.href = URL.createObjectURL(new Blob([exportPGN(playGame)], {type:"application/x-chess-pgn"}));
+  link.href = URL.createObjectURL(new Blob([exportPGN(reviewGame,reviewSide)], {type:"application/x-chess-pgn"}));
   document.body.append(link);
   link.click();
   link.remove();
@@ -1173,16 +1189,16 @@ function finishGame(status) {
   if (!recorded) {
     recorded = true;
     state.skills.matches = recordResult(state.skills.matches, status, grades, effectiveTier(),
-      $("#difficultySelect").value === "adaptive" && !changedLevel);
+      $("#difficultySelect").value === "adaptive" && !changedLevel, playerSide);
     saveProgress();
   }
-  if (status.type === "checkmate" && status.winner === "w") { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
+  if (status.type === "checkmate" && status.winner === playerSide) { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
   else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Whit found checkmate. Review the last few moves, then try again—you get stronger every game."); }
   else setCoach("🤝", "Draw", status.reason || "Stalemate! The side to move has no legal move and is not in check.");
 }
 
 $("#hintButton").addEventListener("click", () => {
-  if (botThinking || playGame.turn !== "w" || playGame.status().over) return;
+  if (botThinking || playGame.turn !== playerSide || playGame.status().over) return;
   const move = bestMove(playGame, 2); if (!move) return;
   playHint = [move.from, move.to];
   const after = playGame.preview(move);
@@ -1205,11 +1221,11 @@ $("#undoButton").addEventListener("click", () => {
   }
   document.dispatchEvent(new Event("whit:cancel"));
   $("#moveCredit").textContent = "";
-  if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
-    grades.length = Math.ceil(playGame.history.length / 2);
+  if (playGame.undo()) { let undone = 1; if (playGame.turn !== playerSide && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
+    grades.length = playerMoves();
     Object.assign(missions, { center: false, develop: false, castle: false });
     for (const { lastMove } of [...playGame.history, playGame]) {
-      if (lastMove && colorOf(lastMove.piece) === "w") trackMission(lastMove);
+      if (lastMove && colorOf(lastMove.piece) === playerSide) trackMission(lastMove);
     }
     playSelected = null; playLegal = []; playHint = []; setCoach("↶", "Position restored", "Try a different plan and compare what changes."); renderPlay(); }
 });
@@ -1224,11 +1240,25 @@ $("#difficultySelect").addEventListener("change", event => { changedLevel ||= pl
   if (botThinking) { cancelReply(); scheduleReply(); }
   savePreferences(); writeMatch(); showStats(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
+$("#flipBoard").onclick = () => { flipped = !flipped; renderPlay(); };
+$("#startSetup").onclick = newGame;
 function newGame() {
+  const side = $("#sideChoice").value;
+  $(".setup").open = false;
   resetMatch();
+  playerSide = side;
+  $("#sideChoice").value = side;
+  flipped = side === "b";
+  if (flipped) {
+    botThinking = true;
+    setCoach("♟", "You’re Black", "White moves first. Look for a way to challenge the center.");
+    scheduleReply();
+  }
   renderPlay();
 }
 function resetMatch() {
+  playerSide = $("#sideChoice").value = "w";
+  flipped = false;
   recorded = false;
   grades = [];
   activeTier = state.skills.matches?.tier ?? 2;

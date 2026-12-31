@@ -15,6 +15,9 @@ assert.equal(promoted.board[7],"N");
 console.log("Guest isolation, legal replay, en passant, promotion and undo passed.");
 
 const mate = restoreMatch({...saved,moves:["f2f3","e7e5","g2g4","d8h4"]});
+assert.match(analyzeTurn(mate,4).reason,/Checkmate/);
+assert.equal(recordResult(null,mate.status(),[0],1,false,"b").win,1);
+assert.match(exportPGN(mate,"b"),/Black "Player"/);
 const note = analyzeTurn(mate,3);
 assert.equal(notation(note.reply),"d8h4");
 assert.ok(!note.sound);

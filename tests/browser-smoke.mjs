@@ -390,6 +390,31 @@ try {
     assert.match(await page.locator("#adaptiveNote").innerText(),/Pawnawan/);
     console.log("Completed matches, replay guard, review, stats and adaptive tier passed");
   }
+  await page.click(".setup summary");
+  await page.selectOption("#sideChoice","b");
+  await page.selectOption("#difficultySelect","pet");
+  await page.click("#startSetup");
+  await page.waitForFunction(()=>document.querySelector("#turnLabel").textContent === "Your turn");
+  assert.equal(await page.locator("#playBoard .square").first().getAttribute("data-index"),"63");
+  assert.ok(await page.isDisabled("#undoButton"));
+  await page.focus('#playBoard [data-index="12"]');
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.index),"20");
+  await page.click("#flipBoard");
+  assert.equal(await page.locator("#playBoard .square").first().getAttribute("data-index"),"0");
+  await page.click("#flipBoard");
+  await page.click('#playBoard [data-index="12"]');
+  await page.click('#playBoard [data-index="28"]');
+  await page.waitForFunction(()=>document.querySelectorAll("#moveLog .move-number").length === 3);
+  await page.reload({waitUntil:"networkidle"});
+  assert.match(await page.innerText("#missionProgress"),/1 \/ 3/);
+  await page.click("#reviewButton");
+  assert.match(await page.innerText("#insightTitle"),/e7 → e5/);
+  await page.click("#reviewClose");
+  await page.click("#undoButton");
+  assert.equal(await page.locator("#moveLog .move-number").count(),1);
+  assert.equal(await page.innerText("#turnLabel"),"Your turn");
+  console.log("Black opening, rotation, keyboard, restore, analysis and undo passed.");
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });

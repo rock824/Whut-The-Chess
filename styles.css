@@ -377,5 +377,9 @@ html[data-theme="dark"] .plan-box span { color:#7df4d2 }
 
 html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-card .done span { color:#7df4d2 }
 
+.setup { margin:10px 0; font-weight:750 }
+.setup summary { cursor:pointer; padding:8px 0 }
+.setup label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 }
+.setup select,.setup input { max-width:55%; padding:9px; border-radius:10px; color:var(--ink); background:var(--paper); border:1px solid var(--muted) }
 #savePGN { margin-bottom:12px }
 #compareLine[hidden] { display:none }

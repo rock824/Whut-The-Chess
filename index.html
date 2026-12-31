@@ -133,6 +133,11 @@
             <strong id="matchResult"></strong><p id="keyMove"></p>
             <button class="action primary" id="keyReview">Study this move</button>
           </section>
+          <details class="setup">
+            <summary>Next game settings</summary>
+            <label>Play as <select id="sideChoice"><option value="w">White</option><option value="b">Black</option></select></label>
+            <button class="action primary" id="startSetup">Start new game</button>
+          </details>
           <div class="board-shell">
             <p class="sr-only" id="chessBoardInstructions">Use arrow keys to explore squares, Home or End for rank edges, and Enter or Space to select a piece or destination.</p>
             <div class="board" id="playBoard" role="grid" aria-label="Chess board" aria-describedby="chessBoardInstructions"></div>
@@ -141,6 +146,7 @@
           <div class="game-actions">
             <button class="action primary" id="hintButton">💡 Show a hint</button>
             <button class="action" id="undoButton">↶ Undo turn</button>
+            <button class="action" id="flipBoard">↕ Flip board</button>
             <button class="action" id="newGameButton">↻ New game</button>
             <button class="action" id="soundToggle" aria-pressed="true">🔊 Sound on</button>
             <button class="action" id="themeToggle" aria-pressed="false">🌙 Dark mode</button>
