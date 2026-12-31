@@ -296,15 +296,22 @@ try {
       const requests = await (await caches.open(keys[0])).keys();
       return requests.map(r => r.url).sort();
     });
-    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","effects.js","practice.js",
+    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","match.js","effects.js","practice.js",
       "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"]
       .map(file => url + file).sort());
     await page.context().setOffline(true);
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#offlineNotice").waitFor({state:"visible"});
+    assert.equal(await page.locator("#moveLog .move-number").count(),8,"restored match after offline reload");
+    await page.locator("#newGameButton").click();
     await page.locator('#playBoard [data-index="52"]').click();
     await page.locator('#playBoard [data-index="36"]').click();
+    await page.reload({waitUntil:"domcontentloaded"});
     await page.waitForFunction(() => document.querySelectorAll("#moveLog .move-number").length === 2);
+    await page.waitForTimeout(550);
+    assert.equal(await page.locator("#moveLog .move-number").count(),2,"one restored reply");
+    await page.locator("#undoButton").click();
+    assert.ok(await page.locator("#undoButton").isDisabled());
     await page.context().setOffline(false);
     console.log("Offline reload, cache allowlist and coach reply passed");
     await testSync(browser,url,assert);

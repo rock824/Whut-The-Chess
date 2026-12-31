@@ -1,6 +1,6 @@
 // Offline play uses only this scope's public static game files.
-const revision = "ba2e9de488deb1efa6fc";
-const assets = ["index.html","styles.css","config.js","app.js","engine.js","effects.js","practice.js",
+const revision = "1ec4555108efba08eb28";
+const assets = ["index.html","styles.css","config.js","app.js","engine.js","match.js","effects.js","practice.js",
   "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"];
 const scope = self.registration.scope;
 const prefix = "whit-chess:" + scope + ":";

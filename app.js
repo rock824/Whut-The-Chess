@@ -1,4 +1,5 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
+import { slotFor, line, notation, restoreMatch } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
@@ -309,6 +310,7 @@ function connectPlayer(session, explicit = false) {
   account = { owner, base: remote.updatedAt ?? null, dirty: Boolean(pending || importGuest) };
   const local = pending ? saved : progressSnapshot();
   applyRemoteProgress(account.dirty ? local : remote);
+  openMatch();
   if (pending && (saved.account.base ?? null) !== account.base) {
     account.base = saved.account.base;
     persistProgress();
@@ -607,7 +609,7 @@ $("#signoutButton").addEventListener("click", async () => {
   state.sessionScore = 0;
   applyRemoteProgress({ xp:0, lessons:[], puzzles:[], skills:{}, streak:1,
     lastVisit:new Date().toISOString().slice(0,10), updatedAt:new Date().toISOString() });
-  newGame();
+  openMatch();
   setChallengeMode("puzzles");
   $("#profileEmail").value = "";
   $("#profileName").value = "";
@@ -730,6 +732,67 @@ let missionAwarded = false;
 const creditedMoves = new Set();
 const missions = { center: false, develop: false, castle: false };
 
+let activeSlot = "";
+let lastWritten = "";
+let suspendSave = false;
+let recorded = false;
+
+function writeMatch() {
+  if (suspendSave || !activeSlot) return;
+  const data = JSON.stringify({
+    version:1, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
+    credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
+    streak:whitCaptureStreak, visible:moveStory.length
+  });
+  if (data === lastWritten) return;
+  try {
+    localStorage.setItem(activeSlot, data);
+    lastWritten = data;
+    $("#matchSave").textContent = playGame.history.length ? "Saved on this device" : "";
+  } catch {
+    $("#matchSave").textContent = "Saving unavailable · keep this tab open";
+  }
+}
+
+function openMatch() {
+  const slot = slotFor(account.owner);
+  if (activeSlot === slot) return;
+  activeSlot = slot;
+  lastWritten = "";
+  suspendSave = true;
+  resetMatch();
+  $("#matchSave").textContent = "";
+  const data = readSave(slot);
+  if (data) {
+    try {
+      playGame = restoreMatch(data);
+      if (playGame.history.length) {
+        $("#difficultySelect").value = data.level;
+        for (const key of data.credits) creditedMoves.add(key);
+        gameXP = creditedMoves.size;
+        winAwarded = data.winAwarded === true;
+        missionAwarded = data.missionAwarded === true;
+        recorded = data.recorded === true || playGame.status().over;
+        whitCaptureStreak = Number.isInteger(data.streak) ? data.streak : 0;
+        const moves = line(playGame);
+        for (const move of moves) if (colorOf(move.piece) === "w") trackMission(move);
+        moveStory = moves.slice(Math.max(0, moves.length - data.visible)).map(move =>
+          ({ side:colorOf(move.piece) === "w" ? "You" : "Whit", text:prettyMove(move) }));
+        const ended = playGame.status().over;
+        botThinking = !ended && playGame.turn === "b";
+        setCoach("♞", ended ? "Game complete" : "Welcome back!", ended
+          ? "Review the final position or start a new game." : "Your moves are restored. Check the last move before you continue.");
+        $("#matchSave").textContent = "Restored from this device";
+        if (botThinking) scheduleReply();
+      }
+    } catch {
+      $("#matchSave").textContent = "Could not restore this game. Start a new game to replace it.";
+    }
+  }
+  renderPlay();
+  suspendSave = false;
+}
+
 function renderPlay() {
   renderBoard($("#playBoard"), playGame.board, { selected: playSelected, legal: playLegal, hint: playHint, lastMove: playGame.lastMove, onClick: playClick });
   const status = playGame.status();
@@ -740,6 +803,7 @@ function renderPlay() {
   $("#undoButton").disabled = playGame.history.length === 0;
   $("#reviewButton").disabled = botThinking || !playGame.history.length;
   renderMoveLog(); updateMissions();
+  writeMatch();
   const last = playGame.lastMove;
   if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}${last.promotion ? ", promoted to " + pieceName(last.promotion) : ""}. ${turnLabel.textContent}`);
   else announceChessStatus(turnLabel.textContent);
@@ -813,6 +877,10 @@ function makePlayerMove(move) {
   const status = playGame.status();
   if (status.over) { finishGame(status); renderPlay(); return; }
   coachAfterMove(moved); botThinking = true; renderPlay();
+  scheduleReply();
+}
+
+function scheduleReply() {
   const generation = matchGeneration;
   clearTimeout(botTimer);
   botTimer = setTimeout(() => { if (generation === matchGeneration && botThinking && playGame.turn === "b") botMove(); }, 460);
@@ -875,7 +943,7 @@ function updateMissions() {
     const item = $(`[data-mission="${key}"]`); item.classList.toggle("done", value); item.querySelector("span").textContent = value ? "✓" : "○"; if (value) done += 1;
   });
   $("#missionProgress").textContent = `${done} / 3`;
-  if (done === 3 && !missionAwarded) { missionAwarded = true; awardXP(30, "Opening mission complete"); celebrate(); }
+  if (done === 3 && !missionAwarded && !suspendSave) { missionAwarded = true; awardXP(30, "Opening mission complete"); celebrate(); }
 }
 
 // Review reads the game's snapshots, independently of the clearable text log.
@@ -955,12 +1023,21 @@ $("#undoButton").addEventListener("click", () => {
 });
 
 $("#newGameButton").addEventListener("click", newGame);
-$("#clearLog").addEventListener("click", () => { moveStory = []; renderMoveLog(); });
+$("#clearLog").addEventListener("click", () => { moveStory = []; renderMoveLog(); writeMatch(); });
 $("#themeToggle").addEventListener("click", () => { preferences.theme = preferences.theme === "dark" ? "light" : "dark"; savePreferences(); });
 $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTheme = event.target.value; savePreferences(); renderPlay(); renderOpenings(); renderChallenge(); });
-$("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
+$("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); writeMatch(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
+  resetMatch();
+  renderPlay();
+}
+function resetMatch() {
+  recorded = false;
+  pendingPromotion = null;
+  promotionDialog.close();
+  $("#reviewDialog").close();
+  $("#difficultySelect").value = preferences.difficulty;
   $("#moveCredit").textContent = "";
   winAwarded = false;
   missionAwarded = false;
@@ -972,7 +1049,7 @@ function newGame() {
   whitCaptureStreak = 0;
   playGame = new ChessGame(); playSelected = null; playLegal = []; playHint = []; moveStory = []; botThinking = false; gameXP = 0;
   Object.keys(missions).forEach(key => delete missions[key]); Object.assign(missions, { center: false, develop: false, castle: false });
-  setCoach("🎯", "First mission: own the center!", "Try moving the pawn in front of your king or queen two squares. That opens paths for your bishops and queen."); renderPlay();
+  setCoach("🎯", "First mission: own the center!", "Try moving the pawn in front of your king or queen two squares. That opens paths for your bishops and queen.");
 }
 
 // Lessons
@@ -1307,7 +1384,7 @@ $("#nextChallenge").addEventListener("click", () => {
 });
 
 async function startApp() {
-  loadPreferences(); loadProgress(); updateSoundButton(); renderPlay(); renderLessons(); renderOpenings(); renderChallenge();
+  loadPreferences(); loadProgress(); updateSoundButton(); openMatch(); renderLessons(); renderOpenings(); renderChallenge();
   await restoreRemoteSession();
   await handleAccountLink();
 }
