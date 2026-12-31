@@ -192,3 +192,6 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
 .whit-coach:not([hidden])+.whit-toasty{pointer-events:none}
 .whit-coach:not([hidden]){bottom:70px}
 @media(max-width:650px){.whit-coach-toggle{position:fixed;bottom:12px;right:12px}.whit-coach:not([hidden]){position:fixed;right:12px;bottom:64px;width:min(340px,calc(100vw - 24px));margin:0}}
+
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#playBoard .square:focus-visible{outline:4px solid #ffcc35;outline-offset:-5px;z-index:5;box-shadow:inset 0 0 0 2px #17152c}
