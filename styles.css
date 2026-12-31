@@ -263,7 +263,7 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
 .promotion-options span { display:block; font-size:2.4rem; line-height:1.2 }
 
 #reviewDialog { width:min(94vw,520px); max-height:95dvh }
-#reviewBoard { max-width:min(100%,52vh); margin:auto; box-shadow:0 0 0 4px #413166 }
+#drillBoard,#reviewBoard { max-width:min(100%,52vh); margin:auto; box-shadow:0 0 0 4px #413166 }
 #reviewDialog h2 { margin-bottom:18px }
 #reviewStatus { min-height:3em; margin:14px 0 0 }
 #reviewStep { width:100%; accent-color:#7056d8; min-height:36px }
@@ -345,9 +345,9 @@ html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) d
 #challengeContent .puzzle-list { max-height:none }
 #challengeContent .puzzle-choice { min-height:44px }
 
-.stats { margin-top:16px; border-top:1px solid var(--line); padding:8px 0; font-size:.9rem }
-.stats summary { cursor:pointer; padding:12px 0; font-weight:800 }
-.stats p,.insight p { margin:8px 0; line-height:1.5 }
+.past-games,.stats { margin-top:16px; border-top:1px solid var(--line); padding:8px 0; font-size:.9rem }
+.past-games summary,.stats summary { cursor:pointer; padding:12px 0; font-weight:800 }
+.past-games p,.stats p,.insight p { margin:8px 0; line-height:1.5 }
 .stats h3 { font-size:.94rem; margin:14px 0 }
 #statsGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
 #statsGrid div { padding:10px; border-radius:12px; background:var(--cream); font-size:.8rem }
@@ -388,3 +388,9 @@ html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-car
 #clocks span { padding:10px 0; text-align:center; font-weight:850; font-variant-numeric:tabular-nums; background:var(--paper); border-radius:12px }
 #clocks .running { background:#4d359c; color:white; box-shadow:inset 0 -4px #ffca53 }
 #clocks .urgent { background:#a52445 }
+
+#historyList { list-style:none; padding:0; max-height:340px; overflow:auto }
+#historyList li { padding:8px 4px; border-bottom:1px solid var(--line) }
+#historyList button,#training,#drillReview { margin-bottom:10px; white-space:normal }
+#training[hidden],#keyReview[hidden] { display:none }
+#historyList button + button { color:var(--ink); background:var(--paper); border:1px solid var(--muted) }

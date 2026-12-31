@@ -678,7 +678,7 @@ function renderBoard(element, board, options = {}) {
   const animate = lastMove && element.renderedMove !== lastMove;
   element.renderedMove = lastMove;
   let rank;
-  const reverse = element.id === "playBoard" ? flipped : element.id === "reviewBoard" && reviewSide === "b";
+  const reverse = options.reverse ?? (element.id === "playBoard" ? flipped : element.id === "reviewBoard" && reviewSide === "b");
   element.dataset.reverse = String(reverse);
   board.forEach((_, visual) => {
     const index = reverse ? 63 - visual : visual;
@@ -940,6 +940,102 @@ $("#keyReview").onclick = () => {
 };
 
 let activeSlot = "";
+const libraryKey = () => activeSlot + ":library";
+let library = [];
+const themes = {
+  safety:"King safety", mate:"Finishing mate", material:"Protecting pieces",
+  capture:"Finding captures", threats:"Comparing threats"
+};
+function rememberGame(status) {
+  if (!playGame.history.length) return;
+  const ply = grades.length ? keyPly() : 0;
+  const note = ply ? analyzeTurn(playGame,ply) : null;
+  const theme = !note || note.sound ? null : note.theme === "safety" ? "safety"
+    : note.theme === "mate" ? "mate" : note.reply?.captured ? "material"
+    : note.alternative.captured ? "capture" : "threats";
+  const entry = {
+    version:1, level:$("#difficultySelect").value, credits:[], moves:line(playGame).map(notation),
+    side:playerSide, date:new Date().toISOString().slice(0,10), timedOut:status.type==="timeout",
+    result:!status.winner ? "Draw" : status.winner === playerSide ? "Win" : "Loss", ply, theme
+  };
+  library = [entry,...library].slice(0,20);
+  saveLibrary();
+}
+function saveLibrary() {
+  try { localStorage.setItem(libraryKey(),JSON.stringify(library)); $("#libraryNote").textContent = ""; }
+  catch { $("#libraryNote").textContent = "History changes are only available in this tab."; }
+  renderHistory();
+}
+function openEntry(entry, practice = false) {
+  let game;
+  try { game = restoreMatch(entry); }
+  catch { $("#libraryNote").textContent = "Could not replay this game."; return; }
+  const result = entry.timedOut ? flagResult(game,game.turn) : game.status();
+  if (!practice) { openReview(game,entry.side,result); return; }
+  const ply = entry.ply;
+  const note = analyzeTurn(game,ply);
+  const dialog = $("#drill");
+  const position = game.history[ply-1];
+  renderBoard($("#drillBoard"),position.board,{reverse:entry.side === "b"});
+  $("#drillPrompt").textContent = themes[entry.theme] + " · " + (entry.side === "b" ? "Black" : "White") + " to move";
+  $("#drillFeedback").textContent = "Which move would you choose now?";
+  const choices = [note.played,note.alternative];
+  if (Math.random()<.5) choices.reverse();
+  $("#drillOptions").replaceChildren(...choices.map(move => {
+    const button = document.createElement("button");
+    button.className = "action";
+    button.textContent = describeMove(move);
+    button.onclick = () => {
+      const good = move === note.alternative;
+      $("#drillFeedback").textContent = good ? "Coach’s pick! " + note.reason : "That was your original move. " + note.reason + " Try again.";
+      if (good) {
+        const after = new ChessGame();
+        after.restore(position);
+        after.move(move.from,move.to,move.promotion);
+        renderBoard($("#drillBoard"),after.board,{lastMove:move,reverse:entry.side === "b"});
+        entry.solved = true;
+        saveLibrary();
+        sound("success");
+        $("#drillReview").focus();
+        for (const option of $$("#drillOptions button")) option.disabled = true;
+      }
+    };
+    return button;
+  }));
+  $("#drillReview").onclick = () => { dialog.close(); openReview(game,entry.side,result); showPosition(ply); };
+  dialog.showModal();
+}
+$("#drillClose").onclick = () => $("#drill").close();
+function renderHistory() {
+  const list = $("#historyList");
+  list.replaceChildren();
+  $("#historyTitle").textContent = "Game history · " + library.length;
+  const counts = {};
+  const drills = library.filter(entry => entry.theme && Object.hasOwn(themes,entry.theme) &&
+    Number.isInteger(entry.ply) && entry.ply > 0 && entry.ply <= entry.moves.length);
+  for (const {theme} of drills) counts[theme] = (counts[theme] || 0) + 1;
+  const pick = drills.filter(e=>!e.solved).sort((a,b)=>counts[b.theme]-counts[a.theme])[0];
+  $("#training").hidden = !pick;
+  $("#training").onclick = pick ? () => openEntry(pick,true) : null;
+  $("#training").textContent = pick ? "Practice · " + themes[pick.theme] + " (" + counts[pick.theme] + " games)" : "";
+  for (const entry of library) {
+    const item = document.createElement("li");
+    const replay = document.createElement("button");
+    replay.className = "action wide";
+    replay.textContent = entry.date + " · " + entry.result + " · " + (entry.side === "b" ? "Black" : "White") + (entry.timedOut ? " · Time" : "");
+    replay.onclick = () => openEntry(entry);
+    item.append(replay);
+    if (drills.includes(entry)) {
+      const drill = document.createElement("button");
+      drill.className = "action wide";
+      drill.textContent = (entry.solved ? "✓ Repeat · " : "Train · ") + themes[entry.theme];
+      drill.onclick = () => openEntry(entry,true);
+      item.append(drill);
+    }
+    list.append(item);
+  }
+}
+
 let lastWritten = "";
 let suspendSave = false;
 let recorded = false;
@@ -965,6 +1061,12 @@ function openMatch() {
   const slot = slotFor(account.owner);
   if (activeSlot === slot) return;
   activeSlot = slot;
+  $("#drill").close();
+  $("#history").open = false;
+  $("#libraryNote").textContent = "";
+  const savedGames = readSave(libraryKey());
+  library = Array.isArray(savedGames) ? savedGames.slice(0,20).filter(e=>Array.isArray(e?.moves) && ["w","b"].includes(e.side)) : [];
+  renderHistory();
   $("#timeMode").value = "off"; $("#timeSettings").hidden = true;
   lastWritten = "";
   suspendSave = true;
@@ -1250,6 +1352,7 @@ function renderMoveLog() {
 function finishGame(status) {
   if (!recorded) {
     recorded = true;
+    rememberGame(status);
     state.skills.matches = recordResult(state.skills.matches, status, grades, effectiveTier(),
       $("#difficultySelect").value === "adaptive" && !changedLevel, playerSide);
     saveProgress();

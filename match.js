@@ -51,7 +51,8 @@ export function analyzeTurn(game, ply) {
   else if (loss >= 100 && alternative.captured) reason = "There was a stronger capture. Compare what each side can take back.";
   else if (loss >= 100) reason = "Another move scored better after a reply. Compare the threats and piece safety.";
   else reason = "This move held up well against the reply Coach Whit found.";
-  return { played, alternative, reply:actual.reply, bestReply:best.reply, loss, reason, sound:loss < 100 };
+  const theme = sign * actual.value === -100000 ? "safety" : sign * best.value === 100000 ? "mate" : null;
+  return { played, alternative, theme, reply:actual.reply, bestReply:best.reply, loss, reason, sound:loss < 100 };
 }
 
 export function nextTier(index, results) {

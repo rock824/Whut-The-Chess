@@ -439,6 +439,38 @@ try {
   assert.match(await page.innerText("#turnLabel"),/time/);
   assert.ok(await page.isEnabled("#reviewButton"));
   console.log("Timed increment, expiration, persistence and review passed.");
+  assert.equal(await page.locator("#historyList li").count(),engine === chromium ? 3 : 1);
+  await page.click("#historyTitle");
+  await page.locator("#historyList li button").first().click();
+  assert.match(await page.innerText("#reviewStatus"),/2 of 2/);
+  await page.click("#reviewClose");
+  await page.evaluate(()=>{
+    const key = "whit:match:1:guest";
+    const record = JSON.parse(localStorage.getItem(key));
+    record.moves = ["f2f3","e7e5","g2g4","d7d5"];
+    record.grades = [];
+    record.recorded = false;
+    record.clock.w = 100;
+    record.clock.since = Date.now()-1000;
+    localStorage.setItem(key,JSON.stringify(record));
+  });
+  await page.reload({waitUntil:"networkidle"});
+  await page.click("#historyTitle");
+  assert.match(await page.innerText("#training"),/King safety/);
+  const initial = await xp();
+  await page.click("#training");
+  await page.locator("#drillOptions button").filter({hasText:"g2 → g4"}).click();
+  assert.match(await page.innerText("#drillFeedback"),/Try again/);
+  await page.locator("#drillOptions button").filter({hasNotText:"g2 → g4"}).click();
+  assert.match(await page.innerText("#drillFeedback"),/Coach’s pick/);
+  await page.click("#drillReview");
+  assert.match(await page.innerText("#reviewStatus"),/3 of 4/);
+  await page.click("#reviewClose");
+  assert.equal(await xp(),initial);
+  assert.equal(await page.locator("#moveLog .move-number").count(),2);
+  assert.match(await page.innerText("#turnLabel"),/time/);
+  console.log("History, personalized drills and isolated replay passed.");
+
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });

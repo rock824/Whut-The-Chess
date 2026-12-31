@@ -91,6 +91,15 @@
     </div>
   </header>
 
+  <dialog class="match-dialog" id="drill" aria-labelledby="drillPrompt">
+    <span class="eyebrow">COACH WHIT · SECOND CHANCE</span>
+    <h2 id="drillPrompt"></h2>
+    <div class="board" id="drillBoard" role="grid" aria-label="Your practice position"></div>
+    <p id="drillFeedback" role="status"></p>
+    <div class="review-controls" id="drillOptions"></div>
+    <button class="action wide" id="drillReview">Review this game</button>
+    <button class="action primary wide" id="drillClose">Close practice</button>
+  </dialog>
   <dialog id="reviewDialog" class="match-dialog" aria-labelledby="reviewTitle">
     <span class="eyebrow">MOVE STORY</span>
     <h2 id="reviewTitle">Review this game</h2>
@@ -213,6 +222,13 @@
             <ol id="trend" aria-label="Move accuracy, oldest first"></ol>
             <p>W win · D draw · L loss. Move accuracy counts decisions within a pawn of Coach Whit’s pick after one reply. This is a short tactical check, not a rating.</p>
             <p>Only the first result of each game counts. Tactic accuracy includes retries and Daily Mate.</p>
+          </details>
+          <details id="history" class="past-games">
+            <summary id="historyTitle">Game history</summary>
+            <p>Your last 20 finished games on this device. Practice a turning point or select a game to replay and export it.</p>
+            <button class="action primary wide" id="training" hidden></button>
+            <p id="libraryNote" role="status"></p>
+            <ol id="historyList"></ol>
           </details>
           <div class="move-log-wrap">
             <p id="matchSave" class="save-note"></p>
