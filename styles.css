@@ -209,3 +209,16 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
 
 .whit-reactions-setting{display:flex;align-items:center;gap:6px;width:100%;font-size:.78rem;font-weight:700;color:inherit}
 .whit-reactions-setting input{width:16px;height:16px;accent-color:#7258e8}
+
+.board > [role="row"] { display:contents }
+.board .square:focus-visible { outline:3px solid #ffdc53; outline-offset:-5px; z-index:5; box-shadow:inset 0 0 0 3px #21183f }
+.square.hint { outline:3px dashed #271a53; outline-offset:-4px }
+.square.legal.quiet::before { background:#271a53; box-shadow:0 0 0 2px #fff9 }
+.square.selected::after { border-width:clamp(2px,.6vw,5px); box-shadow:0 0 0 2px #332351; border-radius:18% }
+.square.legal.capture::before { border:4px solid #ff886e; box-shadow:0 0 0 2px #472348 }
+#playBoard .square.took-piece.just-moved .piece { animation-duration:280ms }
+.nav-tab:focus-visible, button:not(.square):focus-visible, select:focus-visible { outline:3px solid #5438bb; outline-offset:2px; box-shadow:0 0 0 3px white }
+html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+}

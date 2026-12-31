@@ -17,10 +17,11 @@ const server = createServer(async (req,res)=>{
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const url = "http://127.0.0.1:"+server.address().port+"/";
 try {
-for (const engine of [chromium, firefox, webkit]) {
+const channel = process.env.CHESS_BROWSER;
+for (const engine of channel ? [chromium] : [chromium, firefox, webkit]) {
 let browser;
 try {
-  browser = await engine.launch({headless:true});
+  browser = await engine.launch({headless:true,channel});
   const page = await browser.newPage({viewport:{width:375,height:812}});
   await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   page.setDefaultTimeout(8000);
@@ -72,7 +73,7 @@ try {
   assert.match(await page.locator('#playBoard [data-index="52"]').getAttribute("aria-label"), /selected/);
   assert.match(await page.locator('#playBoard [data-index="36"]').getAttribute("aria-label"), /legal destination/);
   assert.deepEqual(errors,[],"no browser runtime exceptions");
-  console.log(engine.name()+" mobile smoke test passed.");
+  console.log((channel || engine.name())+" mobile smoke test passed.");
 } finally {await browser?.close(); }
 }
 } finally { server.close(); }

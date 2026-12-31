@@ -18,7 +18,7 @@
       <span><strong>Whit the Chess?</strong><small>Play · Learn · Level up</small></span>
     </button>
     <nav class="nav-tabs" aria-label="Game sections">
-      <button class="nav-tab active" data-view-target="play"><span>♟</span> Play</button>
+      <button class="nav-tab active" aria-current="true" data-view-target="play"><span>♟</span> Play</button>
       <button class="nav-tab" data-view-target="learn"><span>✦</span> Learn</button>
       <button class="nav-tab" data-view-target="openings"><span>↗</span> Strategy</button>
       <button class="nav-tab" data-view-target="challenges"><span>⚡</span> Challenges</button>
@@ -74,7 +74,7 @@
         <aside class="coach-panel" aria-live="polite">
           <div class="coach-head">
             <div class="coach-avatar">♟<span></span></div>
-            <div><span class="eyebrow">YOUR CHESS COACH</span><h2>Coach Nova</h2></div>
+            <div><span class="eyebrow">YOUR CHESS COACH</span><h2>Coach Whit</h2></div>
           </div>
           <div class="coach-message" id="coachMessage">
             <span class="message-icon">🎯</span>
@@ -171,7 +171,7 @@
         </div>
         <aside class="challenge-side">
           <div id="challengeContent"></div>
-          <div class="challenge-feedback" id="challengeFeedback"><span>🧠</span><div><strong>Take your time.</strong><p>Look for checks, captures, and threats—in that order.</p></div></div>
+          <div class="challenge-feedback" id="challengeFeedback" role="status"><span>🧠</span><div><strong>Take your time.</strong><p>Look for checks, captures, and threats—in that order.</p></div></div>
           <button class="action primary wide" id="nextChallenge">Next challenge →</button>
         </aside>
       </div>

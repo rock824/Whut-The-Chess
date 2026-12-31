@@ -157,8 +157,13 @@ function applyPreferences() {
   if ($("#difficultySelect")) $("#difficultySelect").value = preferences.difficulty;
 }
 
+function saveLocal(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch { showToast("Browser storage unavailable. Keep this tab open to retain progress."); }
+}
+
 function savePreferences() {
-  localStorage.setItem("whitChessPreferences", JSON.stringify(preferences));
+  saveLocal("whitChessPreferences", JSON.stringify(preferences));
   applyPreferences();
 }
 
@@ -186,7 +191,7 @@ function loadProgress() {
 function saveProgress() {
   state.updatedAt = new Date().toISOString();
   const progress = progressSnapshot();
-  localStorage.setItem("whutTheChessProgress", JSON.stringify(progress));
+  saveLocal("whutTheChessProgress", JSON.stringify(progress));
   if (state.player) {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => syncProgress(progress), 650);
@@ -227,7 +232,7 @@ function applyRemoteProgress(progress, persist = true) {
   state.lessons = Array.isArray(progress.lessons) ? progress.lessons : state.lessons;
   state.puzzles = Array.isArray(progress.puzzles) ? progress.puzzles : state.puzzles;
   state.skills = progress.skills && typeof progress.skills === "object" ? progress.skills : state.skills;
-  if (persist) localStorage.setItem("whutTheChessProgress", JSON.stringify(progressSnapshot()));
+  if (persist) saveLocal("whutTheChessProgress", JSON.stringify(progressSnapshot()));
   updateProgressUI(); renderLessons(); renderChallenge(); updateSoundButton();
 }
 
@@ -257,6 +262,7 @@ function showToast(message) {
 }
 
 function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const colors = ["#7258e8", "#ff6b6b", "#ffc947", "#48c9a6", "#5c9df5"];
   const cheers = ["YAY!", "AWESOME!", "YOU DID IT!", "HOORAY!", "NICE MOVE!"];
   const wrap = $("#confetti"); wrap.innerHTML = "";
@@ -272,7 +278,7 @@ function celebrate() {
 }
 
 function cheerSound() {
-  if (!state.soundEnabled || !("speechSynthesis" in window)) return;
+  if (!state.soundEnabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   const cheer = new SpeechSynthesisUtterance("Yay! Yay! We did it!");
   cheer.pitch = 1.55; cheer.rate = 1.22; cheer.volume = .75;
   window.speechSynthesis.speak(cheer);
@@ -283,9 +289,14 @@ function sound(kind = "move") {
   if (!state.soundEnabled) return;
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
     const osc = audioContext.createOscillator(), gain = audioContext.createGain();
-    const frequencies = { move: 310, capture: 180, success: 620, error: 120 };
-    osc.frequency.value = frequencies[kind]; gain.gain.setValueAtTime(.05, audioContext.currentTime);
+    const frequencies = { move: 310, check: 480, capture: 180, success: 620, error: 120 };
+    osc.type = kind === "capture" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(frequencies[kind], audioContext.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(frequencies[kind] * (kind === "success" ? 1.5 : .72), audioContext.currentTime + .1);
+    gain.gain.setValueAtTime(0, audioContext.currentTime);
+    gain.gain.linearRampToValueAtTime(.05, audioContext.currentTime + .006);
     gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .13);
     osc.connect(gain).connect(audioContext.destination); osc.start(); osc.stop(audioContext.currentTime + .14);
   } catch { /* audio is optional */ }
@@ -457,13 +468,21 @@ $("#signoutButton").addEventListener("click", async () => {
   try { await apiRequest("/auth/logout", { method: "POST" }); } catch { /* local sign-out still completes */ }
   state.player = null; setProfileStatus(false, "Signed out. Progress remains saved on this device."); showToast("Signed out");
 });
-$("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.soundEnabled; saveProgress(); updateSoundButton(); if (state.soundEnabled) sound("success"); });
+$("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.soundEnabled; saveProgress(); updateSoundButton(); if (state.soundEnabled) sound("success"); else window.speechSynthesis?.cancel(); });
 
 function renderBoard(element, board, options = {}) {
   const { selected = null, legal = [], hint = [], lastMove = null, onClick = null, target = null, labels = true } = options;
-  const focusedSquare = document.activeElement?.closest?.(".square")?.parentElement === element ? Number(document.activeElement.dataset.index) : null;
+  const focusedSquare = document.activeElement?.closest?.(".square")?.closest(".board") === element ? Number(document.activeElement.dataset.index) : null;
   element.innerHTML = "";
+  const animate = lastMove && element.renderedMove !== lastMove;
+  element.renderedMove = lastMove;
+  let rank;
   board.forEach((piece, index) => {
+    if (index % 8 === 0) {
+      rank = document.createElement("div");
+      rank.setAttribute("role", "row");
+      element.append(rank);
+    }
     const row = Math.floor(index / 8), col = index % 8;
     const square = document.createElement("button");
     square.className = `square ${(row + col) % 2 ? "dark" : "light"}`;
@@ -471,8 +490,8 @@ function renderBoard(element, board, options = {}) {
     square.setAttribute("role", "gridcell");
     square.setAttribute("aria-selected", String(index === selected));
     square.setAttribute("aria-disabled", String(!onClick));
-    if (element.id === "playBoard") square.tabIndex = index === (focusedSquare ?? selected ?? 60) ? 0 : -1;
-    square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ", empty"}${index === selected ? ", selected" : ""}${legal.some(item => item.to === index) ? ", legal destination" : ""}`);
+    if (onClick) square.tabIndex = index === (focusedSquare ?? selected ?? 60) ? 0 : -1;
+    square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ", empty"}${index === selected ? ", selected" : ""}${legal.some(item => item.to === index) ? ", legal destination" : ""}${hint.includes(index) ? ", suggested move" : ""}${target === index ? ", target" : ""}${lastMove?.to === index ? ", last move" : ""}`);
     if (index === selected) square.classList.add("selected");
     const move = legal.find(item => item.to === index);
     if (move) square.classList.add("legal", move.captured ? "capture" : "quiet");
@@ -481,19 +500,22 @@ function renderBoard(element, board, options = {}) {
     if (piece) {
       const token = document.createElement("span"); token.className = `piece ${colorOf(piece) === "w" ? "white" : "black"}`;
       token.textContent = pieceSymbol(piece); square.append(token);
-      if (lastMove?.to === index) square.classList.add("just-moved");
+      if (animate && lastMove.to === index) {
+        square.classList.add("just-moved");
+        if (lastMove.captured) square.classList.add("took-piece");
+      }
     }
     if (target === index) { const star = document.createElement("span"); star.className = "piece"; star.textContent = "⭐"; square.append(star); }
     if (labels && col === 0) { const label = document.createElement("span"); label.className = "coord rank"; label.textContent = 8 - row; square.append(label); }
     if (labels && row === 7) { const label = document.createElement("span"); label.className = "coord file"; label.textContent = FILES[col]; square.append(label); }
     if (onClick) square.addEventListener("click", () => onClick(index)); else square.disabled = true;
-    element.append(square);
+    rank.append(square);
   });
   if (focusedSquare !== null) element.querySelector(`[data-index="${focusedSquare}"]`)?.focus({preventScroll:true});
 }
 
 // Roving keyboard focus on the play board, with no change to chess rules.
-const playBoardElement = document.getElementById("playBoard");
+for (const playBoardElement of $$(".board")) {
 playBoardElement.addEventListener("keydown", event => {
   const square = event.target.closest(".square");
   if (!square || !playBoardElement.contains(square)) return;
@@ -510,6 +532,7 @@ playBoardElement.addEventListener("keydown", event => {
   const next = playBoardElement.querySelector(`[data-index="${target}"]`);
   if (next) { next.tabIndex = 0; next.focus(); }
 });
+}
 function announceChessStatus(message) {
   const region = document.getElementById("chessStatusAnnouncement");
   if (region && region.textContent !== message) region.textContent = message;
@@ -522,7 +545,8 @@ function pieceName(piece) {
 function switchView(name) {
   $$(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
   $$(".nav-tab").forEach(v => v.classList.toggle("active", v.dataset.viewTarget === name));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  $$(".nav-tab").forEach(tab => tab.setAttribute("aria-current", String(tab.classList.contains("active"))));
+  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
 }
 
 $$('[data-view-target]').forEach(button => button.addEventListener("click", () => switchView(button.dataset.viewTarget)));
@@ -537,6 +561,7 @@ let botTimer = null;
 let matchGeneration = 0;
 let moveStory = [];
 let gameXP = 0;
+let winAwarded = false;
 const missions = { center: false, develop: false, castle: false };
 
 function renderPlay() {
@@ -548,7 +573,9 @@ function renderPlay() {
   else { turnLabel.textContent = playGame.turn === "w" ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === "w" ? "#48c9a6" : "#ffc947"; }
   $("#undoButton").disabled = botThinking || playGame.history.length === 0;
   renderMoveLog(); updateMissions();
-  announceChessStatus(turnLabel.textContent);
+  const last = playGame.lastMove;
+  if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}. ${turnLabel.textContent}`);
+  else announceChessStatus(turnLabel.textContent);
 }
 
 function playClick(index) {
@@ -572,6 +599,7 @@ function makePlayerMove(move) {
   if (!moved) return;
   const captured = Boolean(before || moved.enPassant);
   if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
+  else whitCaptureStreak = 0;
   if (moved.promotion) whitReact("promotion");
   sound(captured ? "capture" : "move");
   moveStory.push({ side: "You", text: prettyMove(moved) });
@@ -591,9 +619,9 @@ function botMove() {
   const level = $("#difficultySelect").value;
   const move = coachMove(playGame, level);
   if (move) {
-    playGame.move(move.from, move.to); moveStory.push({ side: "Nova", text: prettyMove(move) });
+    playGame.move(move.from, move.to); moveStory.push({ side: "Whit", text: prettyMove(move) });
     if (move.captured) whitCaptureStreak = 0;
-    sound(move.captured ? "capture" : "move");
+    sound(playGame.inCheck() ? "check" : move.captured ? "capture" : "move");
   }
   botThinking = false;
   const status = playGame.status();
@@ -652,8 +680,8 @@ function renderMoveLog() {
 }
 
 function finishGame(status) {
-  if (status.type === "checkmate" && status.winner === "w") { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); awardXP(50, "Game won"); celebrate(); sound("success"); }
-  else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Nova found checkmate. Review the last few moves, then try again—you get stronger every game."); }
+  if (status.type === "checkmate" && status.winner === "w") { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
+  else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Whit found checkmate. Review the last few moves, then try again—you get stronger every game."); }
   else setCoach("🤝", "Draw", "Neither side can force a win from this position. A draw can be a smart result!");
 }
 
@@ -677,6 +705,8 @@ $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTh
 $("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
+  winAwarded = false;
+  document.dispatchEvent(new Event("whit:cancel"));
   matchGeneration += 1;
   clearTimeout(botTimer);
   botTimer = null;
@@ -796,6 +826,7 @@ function renderChallenge() {
 }
 
 function puzzleClick(index) {
+  if (puzzleGame.turn !== "w") return;
   const piece = puzzleGame.board[index];
   if (puzzleSelected !== null) {
     const move = puzzleLegal.find(item => item.to === index);
@@ -804,9 +835,11 @@ function puzzleClick(index) {
       state.skills.tactics ||= { attempts: 0, correct: 0 }; state.skills.tactics.attempts += 1;
       if (correct) {
         state.skills.tactics.correct += 1;
+        whitReact("puzzle");
         puzzleGame.move(move.from, move.to); sound("success"); feedback("🏆", "Pattern found!", "Excellent. You found the forcing move before the opponent could escape.");
         if (!state.puzzles.includes(puzzleIndex)) { state.puzzles.push(puzzleIndex); awardXP(30, "Puzzle solved"); celebrate(); }
       } else { sound("error"); feedback("↶", "Good try—look again", puzzles[puzzleIndex].hint); }
+      saveProgress();
       puzzleSelected = null; puzzleLegal = []; renderChallenge(); return;
     }
   }
@@ -862,7 +895,7 @@ function questMoves(from, piece, board) {
 }
 
 function questClick(index) {
-  if (!quest || quest.movesLeft <= 0) return;
+  if (!quest || quest.index === quest.target || quest.movesLeft <= 0) return;
   const legal = questMoves(quest.index, quest.piece, quest.board);
   if (!legal.includes(index)) { sound("error"); feedback("↶", "That piece can't move there", quest.instructions); return; }
   quest.board[quest.index] = null; quest.board[index] = quest.piece; quest.index = index; quest.movesLeft -= 1; sound("move");
@@ -870,7 +903,8 @@ function questClick(index) {
     state.skills.pieceQuest = (state.skills.pieceQuest || 0) + 1;
     awardXP(10 + quest.difficulty * 3, `${pieceName(quest.piece)} Quest complete`); celebrate();
     feedback("⭐", "Perfect route!", "A new board with a different piece is coming next."); renderChallenge();
-    setTimeout(() => { if (challengeMode === "quest") { quest = generateQuest(); renderChallenge(); } }, 1200); return;
+    const finished = quest;
+    setTimeout(() => { if (challengeMode === "quest" && finished === quest) { quest = generateQuest(); renderChallenge(); } }, 1200); return;
   }
   if (quest.movesLeft <= 0) { sound("error"); feedback("↻", "Out of moves", "Try a different route or generate a fresh board."); }
   renderChallenge();
