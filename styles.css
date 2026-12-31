@@ -222,3 +222,27 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
 }
+
+/* Keep the grid's intrinsic minimum smaller than a narrow handset. */
+.topbar > *, .learn-grid > *, .opening-layout > *, .challenge-layout > *, .play-layout > * { min-width:0 }
+.board { grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)) }
+.board .square { min-height:0 }
+@media(max-width:900px) {
+  .play-layout,.challenge-layout,.learn-grid,.opening-layout { grid-template-columns:minmax(0,1fr) }
+  .coach-panel { position:static }
+}
+@media(max-width:560px) {
+  .topbar { grid-template-columns:minmax(0,1fr) auto; padding:10px 12px; gap:10px }
+  .nav-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; gap:2px }
+  .nav-tab { min-width:0; padding:8px 0; font-size:clamp(.69rem,3.4vw,.85rem) }
+  .profile-button b { max-width:15vw }
+  .brand { gap:6px; padding:0 }
+  .brand-mark { flex:none; width:36px; height:36px }
+  .brand strong { font-size:clamp(.85rem,4vw,1.05rem); white-space:normal }
+  .game-actions .action { min-height:44px; padding:10px 4px }
+  .difficulty-label select { min-width:0; max-width:65% }
+  .player-progress { gap:5px }
+  .mode-tabs,.strategy-tabs { flex-wrap:wrap }
+  .section-intro h1 { font-size:1.65rem }
+  .coach-panel,.challenge-side,.opening-notes { overflow-wrap:anywhere }
+}

@@ -58,6 +58,9 @@ try {
     assert.equal(await page.locator("#playBoard .square").count(),64,"64 squares at "+width);
     assert.equal(await page.locator("#playBoard [tabindex='0']").count(),1,"one board tab stop at "+width);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2);
+    if (overflow) console.log(await page.evaluate(() => [...document.querySelectorAll("body *")]
+      .filter(el => el.getBoundingClientRect().right > innerWidth + 2)
+      .map(el => [el.className, Math.round(el.getBoundingClientRect().right)]).slice(0,15)));
     assert.equal(overflow,false,"no horizontal page overflow at "+width);
   }
   // A restarted match must not be mutated by the previous match's pending AI timer.
