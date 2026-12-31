@@ -572,6 +572,7 @@ function makePlayerMove(move) {
   if (!moved) return;
   const captured = Boolean(before || moved.enPassant);
   if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
+  if (moved.promotion) whitReact("promotion");
   sound(captured ? "capture" : "move");
   moveStory.push({ side: "You", text: prettyMove(moved) });
   gameXP += 1; if (gameXP <= 20) awardXP(1, "Legal move");
