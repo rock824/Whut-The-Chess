@@ -20,6 +20,8 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import rate_limit
@@ -81,6 +83,11 @@ class ProgressPayload(BaseModel):
     soundEnabled: bool = True
     skills: dict[str, Any] = Field(default_factory=dict)
     updatedAt: str | None = None
+
+
+class ProgressWrite(ProgressPayload):
+    # Explicit null means the client saw a fresh account. Older clients omit it.
+    baseUpdatedAt: str | None = Field(default=None, max_length=80)
 
 
 def default_progress() -> dict[str, Any]:
@@ -340,9 +347,26 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    # Avoid echoing submitted PINs, account tokens or personal data.
+    return JSONResponse({"detail": "Check the required fields and try again."}, status_code=422)
+
+
 @app.get("/health")
 async def health(request: Request):
-    await request.app.state.pool.fetchval("SELECT 1")
+    try:
+        await asyncio.wait_for(request.app.state.pool.fetchval("SELECT 1"), timeout=2)
+    except (TimeoutError, OSError, asyncpg.PostgresError, asyncpg.InterfaceError):
+        raise HTTPException(status_code=503, detail="Database unavailable.") from None
     return {"status": "ok"}
 
 
@@ -540,14 +564,21 @@ async def get_progress(request: Request, user: asyncpg.Record = Depends(current_
 
 
 @app.put("/api/progress")
-async def put_progress(payload: ProgressPayload, request: Request, user: asyncpg.Record = Depends(current_user)):
-    progress = payload.model_dump()
+async def put_progress(payload: ProgressWrite, request: Request, user: asyncpg.Record = Depends(current_user)):
+    progress = payload.model_dump(exclude={"baseUpdatedAt"})
     progress["lessons"] = sorted(set(progress["lessons"]))[:1000]
     progress["puzzles"] = sorted(set(progress["puzzles"]))[:1000]
     progress["updatedAt"] = datetime.now(timezone.utc).isoformat()
-    await request.app.state.pool.execute(
+    # PostgreSQL checks the previous revision while holding the row lock.
+    # The compare token is independent of client clocks and never stored as progress.
+    saved = await request.app.state.pool.fetchval(
         """INSERT INTO player_progress (player_id, data, updated_at) VALUES ($1, $2::jsonb, NOW())
-           ON CONFLICT (player_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()""",
-        user["id"], json.dumps(progress),
+           ON CONFLICT (player_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
+           WHERE $3::boolean OR (player_progress.data ->> 'updatedAt') IS NOT DISTINCT FROM $4::text
+           RETURNING true""",
+        user["id"], json.dumps(progress), "baseUpdatedAt" not in payload.model_fields_set, payload.baseUpdatedAt,
     )
+    if not saved:
+        latest = await player_bundle(request.app.state.pool, user)
+        return JSONResponse({"progress": latest["progress"]}, status_code=409)
     return {"progress": progress}

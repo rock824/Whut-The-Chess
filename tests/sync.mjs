@@ -19,6 +19,8 @@ export async function testSync(browser, url, assert) {
       const save = route.request().postDataJSON();
       writes.push(save);
       if (writes.length === 1) await delay;
+      if (save.baseUpdatedAt !== remote.updatedAt)
+        return route.fulfill({status:409,json:{progress:remote}});
       remote = {...save,updatedAt:"server-" + writes.length};
       return route.fulfill({json:{progress:remote}});
     }
@@ -40,6 +42,7 @@ export async function testSync(browser, url, assert) {
     release();
     await synced();
     assert.deepEqual(writes.map(save => save.soundEnabled),[false,true]);
+    assert.deepEqual(writes.map(save=>save.baseUpdatedAt),["initial","server-1"]);
     assert.ok(writes.every(save => !("account" in save) && !("player" in save)));
     available = false;
     await page.reload({waitUntil:"networkidle"});
@@ -61,6 +64,17 @@ export async function testSync(browser, url, assert) {
     await page.locator("#keepCloud").click();
     assert.equal((await storage()).xp,210);
     assert.equal((await storage()).account.dirty,false);
+    await page.click(".profile-close");
+    remote = {...remote,xp:300,updatedAt:"simultaneous-edit"};
+    await page.click("#soundToggle");
+    await page.click("#profileButton");
+    await page.locator("#saveConflict").waitFor({state:"visible"});
+    assert.equal((await storage()).account.dirty,true);
+    assert.equal(remote.xp,300);
+    await page.click("#keepLocal");
+    await synced();
+    assert.equal(writes.at(-1).baseUpdatedAt,"simultaneous-edit");
+    assert.equal(remote.xp,210);
     await page.locator("#signoutButton").click();
     await page.locator("#loginForm").waitFor({state:"visible"});
     assert.equal((await storage()).account.owner,null);

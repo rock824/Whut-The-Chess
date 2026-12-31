@@ -1332,25 +1332,39 @@ function progressSnapshot() {
 
 async function apiRequest(path, options = {}) {
   if (!API_BASE) throw new Error("Progress server is not configured.");
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options
-  });
-  const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload?.detail || "The progress server could not complete that request.");
-  return payload;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),15000);
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      credentials: "include", cache:"no-store", ...options, signal:controller.signal,
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    });
+    const payload = response.status === 204 ? null : await response.json();
+    if (response.status === 409 && path === "/api/progress" && payload?.progress)
+      return { conflict:payload.progress };
+    if (!response.ok) throw new Error(payload?.detail || "The progress server could not complete that request.");
+    return payload;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("The server took too long. Check your connection and try again.");
+    if (error instanceof SyntaxError) throw new Error("The server returned an unreadable response.");
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
 function syncProgress() {
   const epoch = sessionEpoch;
   const revision = saveRevision;
-  const body = JSON.stringify(progressSnapshot());
   syncTail = syncTail.then(async () => {
     if (!state.player || epoch !== sessionEpoch || conflict || !navigator.onLine || revision !== saveRevision) return;
     try {
+      // A previous queued write may have advanced the base since this save was scheduled.
+      const body = JSON.stringify({...progressSnapshot(),baseUpdatedAt:account.base ?? null});
       const result = await apiRequest("/api/progress", { method: "PUT", body });
       if (epoch !== sessionEpoch || !state.player) return;
+      if (result.conflict) {
+        showSaveConflict(result.conflict);
+        return;
+      }
       // The server only normalizes the arrays and stamps the save. Never copy
       // a response over newer local moves, lesson focus or an open profile form.
       account.base = result.progress.updatedAt;
@@ -1367,6 +1381,16 @@ function syncProgress() {
 function syncMessage(online, message) {
   $("#profileStatus").classList.toggle("online", online);
   $("#profileStatus p").textContent = message;
+}
+
+function showSaveConflict(remote) {
+  conflict = remote;
+  account.dirty = true;
+  persistProgress();
+  $("#saveConflict").hidden = false;
+  $("#saveComparison").textContent = "Device " + state.xp + " XP · Cloud " + remote.xp + " XP";
+  setProfileStatus(false, "Both saves changed. Choose a save before syncing.");
+  showToast("Two saves found. Open your profile to choose.");
 }
 
 function resetSession() {
@@ -1391,12 +1415,7 @@ function connectPlayer(session, explicit = false) {
   openMatch();
   if (pending && (saved.account.base ?? null) !== account.base) {
     account.base = saved.account.base;
-    persistProgress();
-    conflict = remote;
-    $("#saveConflict").hidden = false;
-    $("#saveComparison").textContent = "Device " + state.xp + " XP · Cloud " + remote.xp + " XP";
-    setProfileStatus(false, "Both saves changed. Choose a save before syncing.");
-    showToast("Two saves found. Open your profile to choose.");
+    showSaveConflict(remote);
     return;
   }
   setProfileStatus(true, account.dirty ? "Syncing progress…" : "Signed in as " + state.player.username);
