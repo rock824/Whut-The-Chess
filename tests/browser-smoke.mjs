@@ -23,6 +23,25 @@ try {
   await page.goto(url,{waitUntil:"networkidle"});
   assert.equal(await page.locator("#playBoard .square").count(),64);
   console.log("Browser smoke: board loaded");
+  const guideSquare = n => page.locator('#guideBoard [data-index="'+n+'"]');
+  const beforeGuide = await page.evaluate(()=>JSON.stringify(localStorage));
+  await page.click("#startGuide");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  assert.match(await page.innerText("#guideText"),/legal/);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.click("#guideNext");
+  for (const [from,to] of [[62,45],[60,62],[14,22],[36,26]]) {
+    await page.click("#guideHint");
+    await guideSquare(from).click();
+    await guideSquare(to).click();
+    await page.click("#guideNext");
+  }
+  assert.ok(await page.isHidden("#guide"));
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),beforeGuide);
+  console.log("Five guided moves and save isolation passed.");
   assert.equal(await page.locator("#playBoard .sculpted svg").count(),32);
   assert.ok(await page.locator("#playBoard svg use").evaluateAll(nodes =>
     nodes.every(n => n.getBBox().width > 20 && n.getBBox().height > 30)), "all vector silhouettes rendered");

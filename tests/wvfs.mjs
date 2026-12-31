@@ -85,6 +85,12 @@ try {
   await page.selectOption("#sideChoice","b");
   await page.selectOption("#timeMode","on");
   await scan("mobile-setup");
+  await page.tap("#startGuide");
+  await scan("mobile-guide");
+  await page.tap('#guideBoard [data-index="52"]');
+  await page.tap('#guideBoard [data-index="36"]');
+  await scan("mobile-guide-success");
+  await page.tap("#guideClose");
   await page.tap("#startSetup");
   await page.waitForFunction(()=>document.querySelector("#turnLabel").textContent==="Your turn");
   await scan("mobile-black-clock");

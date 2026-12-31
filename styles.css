@@ -378,6 +378,12 @@ html[data-theme="dark"] .plan-box span { color:#7df4d2 }
 html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-card .done span { color:#7df4d2 }
 
 .setup { margin:10px 0; font-weight:750 }
+#startGuide { background:#ffda75; color:#291c50; margin-top:8px }
+#startGuide[hidden] { display:none }
+#guideBoard { max-width:min(100%,45vh); margin:16px auto 20px; box-shadow:0 0 0 4px #413166 }
+#guideStep { width:100%; min-height:44px; font-weight:750; padding:8px; border-radius:12px; background:var(--paper); color:var(--ink) }
+#guideText { margin:10px 0; font-size:.93rem }
+#guide button:not(.square) { min-height:44px }
 .setup summary { cursor:pointer; padding:8px 0 }
 .setup label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 }
 .setup select,.setup input { max-width:55%; padding:9px; border-radius:10px; color:var(--ink); background:var(--paper); border:1px solid var(--muted) }

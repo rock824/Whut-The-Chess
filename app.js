@@ -1137,6 +1137,7 @@ function openMatch() {
   const slot = slotFor(account.owner);
   if (activeSlot === slot) return;
   activeSlot = slot;
+  guide.close();
   dismissHistory();
   $("#history").open = false;
   $("#libraryNote").textContent = "";
@@ -1200,6 +1201,7 @@ function openMatch() {
 function renderPlay() {
   renderBoard($("#playBoard"), playGame.board, { selected: playSelected, legal: playLegal, hint: playHint, lastMove: playGame.lastMove, onClick: playClick });
   const status = matchStatus();
+  $("#startGuide").hidden = Boolean(clock && !status.over);
   $("#playTitle").textContent = status.over ? "Game complete" : botThinking ? "Coach Whit’s move" : "Your move, champion.";
   $("#playSide").textContent = "COACH MATCH · YOU PLAY " + (playerSide === "b" ? "BLACK" : "WHITE");
   showClock();
@@ -1259,7 +1261,9 @@ function playClick(index) {
   }
   if (piece && colorOf(piece) === playerSide) {
     playSelected = index; playLegal = playGame.moves(index); playHint = [];
-    coachForSelection(piece, new Set(playLegal.map(m => m.to)).size); sound("select"); renderPlay();
+    const targets = [...new Set(playLegal.map(m=>indexToSquare(m.to)))];
+    coachForSelection(piece,targets.length); sound("select"); renderPlay();
+    announceChessStatus(pieceName(piece)+" on "+indexToSquare(index)+(targets.length ? " can move to "+targets.join(", ") : " has no legal move"));
   } else { playSelected = null; playLegal = []; renderPlay(); }
 }
 
@@ -1547,6 +1551,85 @@ function resetMatch() {
   Object.keys(missions).forEach(key => delete missions[key]); Object.assign(missions, { center: false, develop: false, castle: false });
   setCoach("🎯", "First mission: own the center!", "Try moving the pawn in front of your king or queen two squares. That opens paths for your bishops and queen.");
 }
+
+const walkthrough = [
+  ["Claim the center","","e2e4","Select the pawn on e2, then choose e4. Dots show where it can move.","Your pawn controls d5 and f5. Your bishop on f1 can come out now."],
+  ["Develop a knight","e2e4 e7e5","g1f3","White to move. Jump the knight from g1 to attack the pawn on e5.","The knight on f3 attacks e5 and helps you prepare to castle."],
+  ["Castle your king","e2e4 e7e5 g1f3 b8c6 f1c4 f8c5","e1g1","White to move. Move your king two squares toward the rook on h1.","The rook moved too! You can’t castle out of, through or into check."],
+  ["Stop a quick mate","e2e4 e7e5 d1h5 b8c6 f1c4","g7g6","You’re Black. The queen and bishop target f7. Block the queen’s path with a pawn that attacks her.","The pawn on g6 blocks the diagonal to f7 and attacks the queen."],
+  ["Fork the queen",null,"e4c5","White to move. Find a knight jump that checks the king and attacks the queen.","From c5 the knight attacks e6 and d3. Once the king moves, take the queen."]
+];
+const guide = $("#guide"), guideBoard = $("#guideBoard");
+let guideIndex, practiceGame, guideFrom, reveal;
+function drawGuide(message, solved = false) {
+  const code = walkthrough[guideIndex][2];
+  const from = squareToIndex(code.slice(0,2)), to = squareToIndex(code.slice(2));
+  renderBoard(guideBoard,practiceGame.board,{
+    reverse:guideIndex === 3, selected:guideFrom, legal:guideFrom === null ? [] : practiceGame.moves(guideFrom),
+    lastMove:solved ? practiceGame.lastMove : null,
+    hint:!solved && (!guideIndex || reveal) ? [from,to] : [],
+    onClick:solved ? null : guideClick
+  });
+  $("#guideText").textContent = message;
+  $("#guideHint").disabled = solved;
+  $("#guideNext").disabled = !solved;
+  if (solved) $("#guideNext").focus();
+  else if (!guideBoard.contains(document.activeElement)) {
+    guideBoard.querySelector('[tabindex="0"]').tabIndex = -1;
+    const target = guideBoard.querySelector('[data-index="'+from+'"]');
+    target.tabIndex = 0;
+    if (document.activeElement !== $("#guideStep")) target.focus({preventScroll:true});
+  }
+}
+function guideClick(index) {
+  const [, ,code,prompt,success] = walkthrough[guideIndex];
+  const piece = practiceGame.board[index];
+  if (guideFrom !== null) {
+    const move = practiceGame.moves(guideFrom).find(m=>m.to === index);
+    if (move) {
+      if (moveCode(move) !== code) return drawGuide("That’s legal. Try the lesson goal. " + prompt);
+      practiceGame.move(guideFrom,index);
+      guideFrom = null;
+      sound("success");
+      return drawGuide(success,true);
+    }
+  }
+  if (piece && colorOf(piece) === practiceGame.turn) {
+    guideFrom = guideFrom === index ? null : index;
+    const targets = guideFrom === null ? [] : practiceGame.moves(index).map(m=>indexToSquare(m.to));
+    return drawGuide(guideFrom === null ? prompt : pieceName(piece) + " on " + indexToSquare(index) +
+      (targets.length ? " can move to " + targets.join(", ") + "." : " has no legal move."));
+  }
+  drawGuide(guideFrom === null ? prompt : "That square isn’t available. " + prompt);
+}
+function beginStep(index) {
+  guideIndex = index;
+  guideFrom = null;
+  reveal = false;
+  const [title,line] = walkthrough[index];
+  practiceGame = new ChessGame(line === null ? "8/8/P3k3/8/4N2K/3q4/8/8" : START);
+  if (line) for (const move of line.split(" ")) practiceGame.move(move.slice(0,2),move.slice(2));
+  $("#guideTitle").textContent = title;
+  $("#guideStep").value = String(index);
+  $("#guideNext").textContent = index === walkthrough.length-1 ? "Finish" : "Next →";
+  drawGuide(walkthrough[index][3]);
+  guide.scrollTop = 0;
+}
+walkthrough.forEach(([title],i)=>$("#guideStep").add(new Option((i+1)+" · "+title,i)));
+$("#startGuide").onclick = () => {
+  guide.showModal();
+  beginStep(0);
+  guideBoard.querySelector('[tabindex="0"]').focus();
+};
+$("#guideStep").onchange = event => beginStep(Number(event.target.value));
+$("#guideClose").onclick = () => guide.close();
+$("#guideNext").onclick = () => guideIndex === walkthrough.length-1 ? guide.close() : beginStep(guideIndex+1);
+$("#guideHint").onclick = () => {
+  reveal = true;
+  guideFrom = null;
+  const code = walkthrough[guideIndex][2];
+  drawGuide("Try " + code.slice(0,2) + " to " + code.slice(2) + ".");
+};
 
 // Lessons
 let activeLesson = 0;
