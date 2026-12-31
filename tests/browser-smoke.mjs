@@ -391,6 +391,8 @@ try {
     assert.match(await page.locator("#adaptiveNote").innerText(),/Pawnawan/);
     console.log("Completed matches, replay guard, review, stats and adaptive tier passed");
   }
+  // Firefox and WebKit finish the daily puzzle section on Challenges.
+  await page.click('.nav-tab[data-view-target="play"]');
   await page.click(".setup summary");
   await page.selectOption("#sideChoice","b");
   await page.selectOption("#difficultySelect","pet");
