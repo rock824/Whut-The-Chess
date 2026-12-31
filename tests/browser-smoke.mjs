@@ -18,10 +18,13 @@ let browser;
 try {
   browser = await chromium.launch({headless:true});
   const page = await browser.newPage({viewport:{width:375,height:812}});
+  page.setDefaultTimeout(8000);
+  console.log("Browser smoke: loading game");
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto(url,{waitUntil:"networkidle"});
   assert.equal(await page.locator("#playBoard .square").count(),64);
+  console.log("Browser smoke: board loaded");
   assert.match(await page.locator('#playBoard [data-index="40"]').getAttribute("aria-label"),/empty/);
   assert.equal(await page.locator("#whit-coach-panel").isHidden(),true);
   await page.locator(".whit-coach-toggle").click();
@@ -41,6 +44,7 @@ try {
   await page.reload({waitUntil:"networkidle"});
   await page.locator(".whit-coach-toggle").click();
   assert.equal(await page.locator("#whit-reactions-enabled").isChecked(),false);
+  console.log("Browser smoke: responsive layouts");
   // Test the entire responsive range and keyboard board semantics.
   for (const width of [320,375,768,1024,1440]) {
     await page.setViewportSize({width,height:900});
