@@ -57,6 +57,11 @@ try {
   await page.locator("#newGameButton").click();
   await page.waitForTimeout(700);
   assert.equal((await page.locator("#moveLog").innerText()).includes("e2"),false,"old AI callback ignored");
+  await page.locator("#playBoard").evaluate(element => element.scrollIntoView({block:"center"}));
+  const selected = page.locator('#playBoard [data-index="52"]');
+  await selected.click();
+  assert.match(await selected.getAttribute("aria-label"), /selected/);
+  assert.match(await page.locator('#playBoard [data-index="36"]').getAttribute("aria-label"), /legal destination/);
   assert.deepEqual(errors,[],"no browser runtime exceptions");
   console.log("Chromium mobile smoke test passed.");
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
