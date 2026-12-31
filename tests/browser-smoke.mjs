@@ -40,6 +40,22 @@ try {
   await page.reload({waitUntil:"networkidle"});
   await page.locator(".whit-coach-toggle").click();
   assert.equal(await page.locator("#whit-reactions-enabled").isChecked(),false);
+  // Test the entire responsive range and keyboard board semantics.
+  for (const width of [320,375,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.waitForTimeout(50);
+    assert.equal(await page.locator("#playBoard .square").count(),64,"64 squares at "+width);
+    assert.equal(await page.locator("#playBoard [tabindex='0']").count(),1,"one board tab stop at "+width);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2);
+    assert.equal(overflow,false,"no horizontal page overflow at "+width);
+  }
+  // A restarted match must not be mutated by the previous match's pending AI timer.
+  await page.setViewportSize({width:375,height:812});
+  await page.locator('#playBoard [data-index="52"]').click();
+  await page.locator('#playBoard [data-index="36"]').click();
+  await page.locator("#newGameButton").click();
+  await page.waitForTimeout(700);
+  assert.equal((await page.locator("#moveLog").innerText()).includes("e2"),false,"old AI callback ignored");
   assert.deepEqual(errors,[],"no browser runtime exceptions");
   console.log("Chromium mobile smoke test passed.");
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
