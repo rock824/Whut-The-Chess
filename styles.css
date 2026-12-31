@@ -252,3 +252,26 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
 #reviewStep { width:100%; accent-color:#7056d8; min-height:36px }
 .review-controls { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:4px 0 14px }
 #reviewButton { margin-top:10px }
+
+.practice-strip { display:grid; grid-template-columns:1.15fr 1fr; gap:12px; margin-bottom:20px }
+.daily-card,.review-card { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 22px; border-radius:22px; min-width:0 }
+.daily-card { color:white; background:radial-gradient(circle at 95% 0%,#7258e8,transparent 62%),#30235d }
+.daily-card .eyebrow { color:#ffdf77 }
+.daily-card h2 { margin:5px 0; font-size:1.35rem }
+.practice-strip p { margin:5px 0; line-height:1.4; font-size:.92rem }
+.practice-strip .action { min-height:44px; white-space:normal; flex-shrink:0 }
+.daily-card .action#dailyStart { background:#ffdc74; color:#30235d; box-shadow:0 4px 0 #e59637 }
+.review-card { background:var(--paper); border:2px solid var(--line) }
+.review-card .eyebrow { color:var(--ink) }
+.badges summary { font-weight:800; cursor:pointer; padding:10px 0 }
+.badges { grid-column:1/-1 }
+.badges ul { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:10px; padding:0; margin:0 }
+.badges li { background:var(--paper); border:2px solid var(--line); padding:14px; border-radius:16px; line-height:1.45 }
+.badges li.earned { border-color:#42ae91 }
+.badges strong { display:block }
+@media(max-width:900px) { .practice-strip { grid-template-columns:minmax(0,1fr) } }
+@media(max-width:560px) {
+  .daily-card,.review-card { padding:14px; flex-wrap:wrap; gap:6px }
+  .daily-card h2 { font-size:1.18rem }
+  .practice-strip .action { padding:10px 15px }
+}

@@ -213,6 +213,38 @@ try {
   });
   assert.equal(strategies.lines,44);
   console.log("Strategy Lab",strategies);
+  // Keep this test independent of the runner's time zone and the live calendar.
+  await page.clock.setFixedTime(new Date(21000 * 86400000));
+  const challenges = page.locator('.nav-tab[data-view-target="challenges"]');
+  await challenges.click();
+  await page.locator('[data-puzzle="0"]').click();
+  await square(61).click();
+  await square(53).click();
+  assert.match(await page.locator("#reviewCount").innerText(),/1 puzzle to review/);
+  await page.reload({waitUntil:"networkidle"});
+  await challenges.click();
+  await page.locator("#practiceStart").click();
+  await square(61).click();
+  await square(5).click();
+  assert.match(await page.locator("#reviewCount").innerText(),/tactics solved/);
+  const beforeDaily = await xp();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.locator("#dailyStart").click();
+    await square(58).click();
+    await square(2).click();
+    assert.match(await page.locator("#challengeFeedback").innerText(),/Checkmate/);
+    assert.equal(await xp(),beforeDaily+15);
+    await page.reload({waitUntil:"networkidle"});
+    await challenges.click();
+    assert.equal(await page.locator("#dailyStart").innerText(),"Replay");
+  }
+  await page.locator("#badgeCount").click();
+  assert.ok(await page.locator("#badgeList .earned").count() >= 2);
+  if (process.env.CHESS_SHOTS) await page.screenshot({path:"../practice.png",fullPage:true});
+  await page.clock.setFixedTime(new Date(21001 * 86400000));
+  await challenges.click();
+  assert.match(await page.locator("#reviewCount").innerText(),/1 puzzle to review/);
+  assert.match(await page.locator("#dailyStart").innerText(),/15 XP/);
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });

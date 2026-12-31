@@ -189,6 +189,18 @@
         <div><span class="eyebrow yellow">TRAINING ARCADE</span><h1 id="challengesTitle">Small games. Big chess brain.</h1><p>Build pattern recognition with quick challenges that feel like play.</p></div>
         <div class="challenge-score"><span>SESSION SCORE</span><b id="sessionScore">0</b></div>
       </div>
+      <section class="practice-strip" aria-label="Practice plan">
+        <div class="daily-card">
+          <div><span class="eyebrow">DAILY MATE</span><h2 id="dailyTitle"></h2>
+            <p id="dailyProgress"></p></div>
+          <button class="action" id="dailyStart"></button>
+        </div>
+        <div class="review-card">
+          <div><span class="eyebrow">YOUR PRACTICE</span><p id="reviewCount"></p></div>
+          <button class="action" id="practiceStart">Review</button>
+        </div>
+        <details class="badges"><summary id="badgeCount">Achievements</summary><ul id="badgeList"></ul></details>
+      </section>
       <div class="mode-tabs" id="challengeTabs">
         <button class="active" data-mode="puzzles">♛ Tactic Puzzles</button>
         <button data-mode="quest">♞ Piece Quest</button>

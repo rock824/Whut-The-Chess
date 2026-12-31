@@ -1,4 +1,5 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
+import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
 
 const $ = selector => document.querySelector(selector);
@@ -244,6 +245,7 @@ function awardXP(amount, reason = "Nice work!") {
 }
 
 function updateProgressUI() {
+  renderPractice();
   const level = Math.floor((state.xp || 0) / 100) + 1;
   const within = (state.xp || 0) % 100;
   $("#levelBadge").textContent = `LV ${level}`;
@@ -543,6 +545,7 @@ function pieceName(piece) {
 }
 
 function switchView(name) {
+  if (name === "challenges") refreshPractice();
   $("#toast").classList.remove("show");
   $("#confetti").replaceChildren();
   document.dispatchEvent(new Event("whit:cancel"));
@@ -892,7 +895,48 @@ $$('[data-strategy]').forEach(button => button.addEventListener("click", () => {
 }));
 
 // Challenge arcade
-const reviewQueue = new Set();
+let daily = dailyPuzzle();
+function reviews() { return dueReviews(state.skills, unlockedPuzzles()); }
+function renderPractice() {
+  const record = state.skills.daily;
+  const done = record?.last === dayNumber();
+  const streak = record?.last >= dayNumber() - 1 ? record.streak : 0;
+  $("#dailyTitle").textContent = dailyPuzzle().name;
+  $("#dailyProgress").textContent = [done ? "Solved today" : "Mate in one", streak + " day streak", "Resets at 00:00 UTC"].join(" · ");
+  $("#dailyStart").textContent = done ? "Replay" : "Play +15 XP";
+  const count = reviews().length;
+  $("#reviewCount").textContent = count ? count + (count === 1 ? " puzzle to review" : " puzzles to review")
+    : state.puzzles.length + " of " + puzzles.length + " tactics solved";
+  $("#practiceStart").textContent = count ? "Review" : "Practice";
+  const badges = [
+    ["First steps", "Pass a piece lesson", state.lessons.some(i => i < lessons.length)],
+    ["Piece expert", "Pass all six piece lessons", lessons.every((_,i) => state.lessons.includes(i))],
+    ["Pattern spotter", "Solve three different tactics", state.puzzles.length >= 3],
+    ["Pathfinder", "Finish five Piece Quests", state.skills.pieceQuest >= 5],
+    ["Daily rhythm", "Solve Daily Mate three days in a row", record?.best >= 3],
+    ["Strategist", "Explore ten strategy lines", state.lessons.filter(i => i >= 100).length >= 10]
+  ];
+  $("#badgeCount").textContent = "Achievements · " + badges.filter(b => b[2]).length + " / " + badges.length;
+  $("#badgeList").innerHTML = badges.map(([title, goal, earned]) =>
+    `<li class="${earned ? "earned" : ""}"><strong>${earned ? "✓ " : ""}${title}</strong>${goal}${earned ? " · Earned" : ""}</li>`).join("");
+}
+
+function refreshPractice() {
+  if (challengeMode === "daily" && daily.day !== dayNumber()) resetChallenge();
+  renderPractice();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPractice(); });
+function enterPractice(mode) {
+  setChallengeMode(mode);
+  $("#challengeBoard").querySelector('[tabindex="0"]')?.focus();
+}
+$("#dailyStart").onclick = () => enterPractice("daily");
+$("#practiceStart").onclick = () => {
+  const available = unlockedPuzzles();
+  puzzleIndex = reviews()[0] ?? available.find(item => !state.puzzles.includes(item.index))?.index
+    ?? available[(available.findIndex(item => item.index === puzzleIndex) + 1) % available.length].index;
+  enterPractice("puzzles");
+};
 let challengeMode = "puzzles", puzzleIndex = 0, puzzleGame = new ChessGame(puzzles[0].fen), puzzleSelected = null, puzzleLegal = [];
 let coordinateTarget = "e4", valuePiece = "N", quest = null;
 
@@ -900,12 +944,21 @@ function playerLevel() { return Math.floor((state.xp || 0) / 100) + 1; }
 function unlockedPuzzles() { return puzzles.map((puzzle, index) => ({ puzzle, index })).filter(({ puzzle }) => puzzle.minLevel <= playerLevel()); }
 
 function setChallengeMode(mode) {
-  challengeMode = mode; $$("#challengeTabs button").forEach(button => button.classList.toggle("active", button.dataset.mode === mode));
+  challengeMode = mode;
+  $$("#challengeTabs button").forEach(button => {
+    button.classList.toggle("active", button.dataset.mode === mode);
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  });
+  $("#nextChallenge").textContent = mode === "daily" ? "Back to tactics" : "Next challenge →";
   $("#nextChallenge").style.display = mode === "puzzles" ? "block" : "none";
   resetChallenge();
 }
 
 function resetChallenge() {
+  if (challengeMode === "daily") {
+    daily = dailyPuzzle();
+    puzzleGame = new ChessGame(daily.fen);
+  }
   puzzleSelected = null; puzzleLegal = [];
   if (challengeMode === "puzzles") {
     const available = unlockedPuzzles();
@@ -920,7 +973,14 @@ function resetChallenge() {
 
 function renderChallenge() {
   const board = Array(64).fill(null);
-  if (challengeMode === "puzzles") {
+  if (challengeMode === "daily") {
+    $("#challengeKicker").textContent = "DAILY MATE · " + daily.name;
+    $("#challengePrompt").textContent = daily.prompt;
+    $("#challengeTimer").textContent = "∞";
+    renderBoard($("#challengeBoard"), puzzleGame.board, { selected: puzzleSelected, legal: puzzleLegal, lastMove: puzzleGame.lastMove, onClick: puzzleClick });
+    $("#challengeContent").innerHTML = '<span class="eyebrow">COACH WHIT</span><p>Find a check that leaves no safe reply. You can try as often as you like.</p><button class="action wide" id="dailyHint">Give me a clue</button>';
+    $("#dailyHint").onclick = () => feedback("💡", "Clue", daily.hint);
+  } else if (challengeMode === "puzzles") {
     const puzzle = puzzles[puzzleIndex], available = unlockedPuzzles();
     $("#challengeKicker").textContent = `LEVEL ${puzzle.difficulty} TACTIC · ${available.findIndex(item => item.index === puzzleIndex) + 1} OF ${available.length}`; $("#challengePrompt").textContent = puzzle.prompt; $("#challengeTimer").textContent = "∞";
     renderBoard($("#challengeBoard"), puzzleGame.board, { selected: puzzleSelected, legal: puzzleLegal, lastMove: puzzleGame.lastMove, onClick: puzzleClick });
@@ -947,21 +1007,44 @@ function renderChallenge() {
 }
 
 function puzzleClick(index) {
+  if (challengeMode === "daily" && daily.day !== dayNumber()) {
+    refreshPractice();
+    feedback("⭐", "New daily puzzle", "The day changed. Try this fresh position.");
+    return;
+  }
   if (puzzleGame.turn !== "w") return;
   const piece = puzzleGame.board[index];
   if (puzzleSelected !== null) {
     const move = puzzleLegal.find(item => item.to === index);
     if (move) {
-      const code = moveCode(move), correct = code === puzzles[puzzleIndex].answer;
-      state.skills.tactics ||= { attempts: 0, correct: 0 }; state.skills.tactics.attempts += 1;
+      const isDaily = challengeMode === "daily";
+      const puzzle = isDaily ? daily : puzzles[puzzleIndex];
+      const correct = isDaily ? isMate(puzzleGame, move) : moveCode(move) === puzzle.answer || isMate(puzzleGame, move);
+      if (!isDaily) recordPractice(state.skills, puzzleIndex, correct);
+      state.skills.tactics ||= { attempts: 0, correct: 0 };
+      state.skills.tactics.attempts += 1;
+      let reward = 0;
       if (correct) {
-        reviewQueue.delete(puzzleIndex);
         state.skills.tactics.correct += 1;
         whitReact("puzzle");
-        puzzleGame.move(move.from, move.to); sound("success"); feedback("🏆", "Pattern found!", "Excellent. You found the forcing move before the opponent could escape.");
-        if (!state.puzzles.includes(puzzleIndex)) { state.puzzles.push(puzzleIndex); awardXP(30, "Puzzle solved"); celebrate(); }
-      } else { reviewQueue.add(puzzleIndex); sound("error"); feedback("↶", "Good try—look again", puzzles[puzzleIndex].hint); }
-      saveProgress();
+        puzzleGame.move(move.from, move.to);
+        sound("success");
+        if (isDaily) {
+          if (finishDaily(state.skills, daily.day)) reward = 15;
+        } else if (!state.puzzles.includes(puzzleIndex)) {
+          state.puzzles.push(puzzleIndex);
+          reward = 30;
+        }
+        const mate = puzzleGame.status().type === "checkmate";
+        feedback("🏆", mate ? "Checkmate!" : "Knight fork!", mate
+          ? "The king cannot escape, capture the attacker or block the check."
+          : "The king must answer the check, leaving the queen under attack.");
+      } else {
+        sound("error");
+        feedback("↶", "Good try—look again", puzzle.hint);
+      }
+      if (reward) { awardXP(reward, isDaily ? "Daily mate" : "Puzzle solved"); celebrate(); }
+      else { saveProgress(); renderPractice(); }
       puzzleSelected = null; puzzleLegal = []; renderChallenge(); return;
     }
   }
@@ -1047,12 +1130,15 @@ function feedback(icon, title, text) { $("#challengeFeedback").innerHTML = `<spa
 function randomSquare() { return `${FILES[Math.floor(Math.random()*8)]}${Math.floor(Math.random()*8)+1}`; }
 
 $$('#challengeTabs button').forEach(button => button.addEventListener("click", () => setChallengeMode(button.dataset.mode)));
-$("#nextChallenge").addEventListener("click", () => { const available = unlockedPuzzles(); const current = available.findIndex(item => item.index === puzzleIndex); if (challengeMode === "puzzles") {
-    const review = [...reviewQueue].find(i => i !== puzzleIndex && available.some(item => item.index === i));
-    puzzleIndex = review ?? available[(current + 1) % available.length].index;
-    reviewQueue.delete(puzzleIndex);
+$("#nextChallenge").addEventListener("click", () => {
+  if (challengeMode === "daily") return setChallengeMode("puzzles");
+  if (challengeMode === "puzzles") {
+    const available = unlockedPuzzles();
+    const current = available.findIndex(item => item.index === puzzleIndex);
+    puzzleIndex = reviews().find(i => i !== puzzleIndex) ?? available[(current + 1) % available.length].index;
   }
-  resetChallenge(); });
+  resetChallenge();
+});
 
 async function startApp() {
   loadPreferences(); loadProgress(); updateSoundButton(); renderPlay(); renderLessons(); renderOpenings(); renderChallenge();
