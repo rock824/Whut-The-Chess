@@ -1,23 +1,28 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
-import { chromium } from "playwright";
+import { extname, join } from "node:path";
+import { chromium, firefox, webkit } from "playwright";
 const root = process.cwd();
 const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json"};
 const server = createServer(async (req,res)=>{
-  const pathname = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
-  const path = join(root,normalize(pathname).replace(/^\/+/, "") || "index.html");
-  if (!path.startsWith(root + "/")) {res.writeHead(403);res.end();return;}
+  const pathname = new URL(req.url,"http://localhost").pathname;
+  if (!/^\/[\w.-]+\.(?:html|css|js|svg)$/.test(pathname) && pathname !== "/") {
+    res.writeHead(404); res.end(); return;
+  }
+  const path = join(root, pathname === "/" ? "index.html" : pathname.slice(1));
   try {const body=await readFile(path);res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream"});res.end(body);}
   catch {res.writeHead(404);res.end();}
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const url = "http://127.0.0.1:"+server.address().port+"/";
+try {
+for (const engine of [chromium, firefox, webkit]) {
 let browser;
 try {
-  browser = await chromium.launch({headless:true});
+  browser = await engine.launch({headless:true});
   const page = await browser.newPage({viewport:{width:375,height:812}});
+  await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   page.setDefaultTimeout(8000);
   console.log("Browser smoke: loading game");
   const errors=[];
@@ -67,5 +72,7 @@ try {
   assert.match(await page.locator('#playBoard [data-index="52"]').getAttribute("aria-label"), /selected/);
   assert.match(await page.locator('#playBoard [data-index="36"]').getAttribute("aria-label"), /legal destination/);
   assert.deepEqual(errors,[],"no browser runtime exceptions");
-  console.log("Chromium mobile smoke test passed.");
-} finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
+  console.log(engine.name()+" mobile smoke test passed.");
+} finally {await browser?.close(); }
+}
+} finally { server.close(); }
