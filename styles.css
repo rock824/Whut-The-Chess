@@ -206,3 +206,6 @@ html[data-theme="dark"] { --ink:#f5f1ff; --muted:#beb7d0; --paper:#242038; --cre
  #playBoard .square.just-moved .piece,#playBoard .square.capture.just-moved .piece{animation:none}
  #playBoard .square.legal.quiet::before{transition:none}
 }
+
+.whit-reactions-setting{display:flex;align-items:center;gap:6px;width:100%;font-size:.78rem;font-weight:700;color:inherit}
+.whit-reactions-setting input{width:16px;height:16px;accent-color:#7258e8}
