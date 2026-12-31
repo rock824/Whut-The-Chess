@@ -17,6 +17,13 @@ async function directLaunch(browser, path = resolve(process.env.CHESS_ROOT || ".
   assert.equal(await page.locator("#playBoard .piece").count(),32);
   assert.ok(await page.isDisabled("#profileButton"));
   assert.ok(await page.isVisible(".whit-coach-toggle"));
+  await page.setViewportSize({width:1688,height:1270});
+  await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
+  const frame = await page.locator(".board-shell").boundingBox();
+  const board = await page.locator("#playBoard").boundingBox();
+  assert.ok(Math.abs(board.x-frame.x-(frame.width-board.width)/2)<1,"centered board");
+  const actions = await page.locator(".game-actions").boundingBox();
+  assert.ok(actions.y+actions.height<=1270,"controls visible at desktop screenshot size");
   if (process.env.CHESS_SHOTS) await page.screenshot({path:"../direct-launch.png"});
   await page.selectOption("#difficultySelect","jedi");
   await page.click('#playBoard [data-index="52"]');

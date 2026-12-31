@@ -376,8 +376,16 @@ html[data-theme="dark"] .plan-box span { color:#7df4d2 }
 
 html[data-theme="dark"] .mission-card .done,html[data-theme="dark"] .mission-card .done span { color:#7df4d2 }
 
-.setup { margin:10px 0; font-weight:750 }
-#startGuide { background:#ffda75; color:#291c50; margin-top:8px }
+.match-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px 20px; margin:0 0 16px }
+.setup { font-weight:750 }
+.setup[open] { flex-basis:100% }
+#playBoard { width:100% }
+@media(min-width:901px) {
+  main:has(#view-play.active) { padding-top:12px }
+  .play-layout { grid-template-columns:minmax(0,clamp(520px,calc(100dvh - 410px),796px)) minmax(280px,380px) }
+  .game-ribbon { margin-bottom:12px }
+}
+#startGuide { background:#ffda75; color:#291c50 }
 #startGuide[hidden] { display:none }
 #guideBoard { max-width:min(100%,45vh); margin:16px auto 20px; box-shadow:0 0 0 4px #413166 }
 #guideStep { width:100%; min-height:44px; font-weight:750; padding:8px; border-radius:12px; background:var(--paper); color:var(--ink) }
