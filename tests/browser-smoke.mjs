@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { chromium } from "playwright";
+const root = process.cwd();
+const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json"};
+const server = createServer(async (req,res)=>{
+  const pathname = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  const path = join(root,normalize(pathname).replace(/^\/+/, "") || "index.html");
+  if (!path.startsWith(root + "/")) {res.writeHead(403);res.end();return;}
+  try {const body=await readFile(path);res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream"});res.end(body);}
+  catch {res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const url = "http://127.0.0.1:"+server.address().port+"/";
+let browser;
+try {
+  browser = await chromium.launch({headless:true});
+  const page = await browser.newPage({viewport:{width:375,height:812}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(url,{waitUntil:"networkidle"});
+  assert.equal(await page.locator("#playBoard .square").count(),64);
+  assert.equal(await page.locator("#whit-coach-panel").isHidden(),true);
+  await page.locator(".whit-coach-toggle").click();
+  assert.equal(await page.locator("#whit-coach-panel").isVisible(),true);
+  await page.locator("#whit-reactions-enabled").uncheck();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("whitChessCinematicReactions")),"off");
+  await page.locator(".whit-coach-toggle").click();
+  await page.locator('#playBoard [data-index="52"]').click();
+  await page.locator('#playBoard [data-index="36"]').click();
+  await page.waitForTimeout(750);
+  assert.ok((await page.locator("#moveLog").innerText()).includes("e2"));
+  await page.locator("#newGameButton").click();
+  assert.equal((await page.locator("#moveLog").innerText()).includes("e2"),false);
+  await page.locator('#playBoard [data-index="60"]').focus();
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.index),"59");
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator(".whit-coach-toggle").click();
+  assert.equal(await page.locator("#whit-reactions-enabled").isChecked(),false);
+  assert.deepEqual(errors,[],"no browser runtime exceptions");
+  console.log("Chromium mobile smoke test passed.");
+} finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
