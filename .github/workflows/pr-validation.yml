@@ -59,3 +59,9 @@ jobs:
         env:
           TEST_SERVICE: ${{ job.services.postgres.id }}
         run: bash tests/restore-drill.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - name: Verify account sync in two isolated Chrome contexts with the real API
+        run: node tests/account-e2e.mjs

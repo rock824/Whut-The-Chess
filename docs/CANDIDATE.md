@@ -18,7 +18,7 @@ Use a secure origin or localhost. After an online visit the worker caches 16 exa
 
 Daily Mate rotates 14 positions at midnight UTC. Each day awards 15 XP once per progress record. Missed tactics remain due until solved, then return on a later date. Eleven badges track learning and match milestones. The browser clock and saves are player-controlled. Avoid using these rewards for prizes or competitive rankings.
 
-Session recovery compares pending edits against the last known server timestamp. When both versions changed, choose a whole save in the profile. Concurrent writes on multiple devices can still race. Sign-out returns to the guest slot and retains progress in local browser storage for recovery. Use separate browser profiles on shared devices.
+Session recovery compares pending edits against the last known server timestamp. The updated API compares baseUpdatedAt inside the PostgreSQL write, including a null base for new saves. A stale write returns 409 and offers the current cloud save. Keep device retries against the revision shown. Keep cloud replaces the local progress. Concurrent edits to a single local slot across browser tabs are still unsupported. Older clients omitting the revision retain legacy overwrite behavior. Sign-out returns to the guest slot and retains progress in local browser storage for recovery. Use separate browser profiles on shared devices.
 
 ## Match and learning checks
 
@@ -52,7 +52,7 @@ The eight effects are synthesized on the device. Spoken cheers are opt-in and re
 
 ## Acceptance and rollback
 
-- Require PR Validation with the PostgreSQL API suite and Chess quality gate on the candidate commit. Confirm backend parity with main. Keep the draft open until sign-off.
+- Require PR Validation with the PostgreSQL API suite, restore rehearsal and two-session test, and Chess quality gate on the candidate commit. Review the intentional API changes against main, preserve the existing rate limits and follow the [production checklist](PRODUCTION.md). Keep the draft open until sign-off.
 - Check both themes, all piece styles, keyboard-only play, NVDA, VoiceOver, zoom, touch accuracy and motion comfort on real devices. Listen for audio overlap, delayed cues and mute behavior.
 - Recruit five new learners and five returning players. Record first move time, unassisted lesson recall, puzzle retries, bot fairness and feedback on the coach. Collect no account credentials or personal images.
 - The 100 KiB compressed web payload ceiling and five-second per-tier three-position test are regression limits. Mobile frame rate and difficulty ratings need separate measurements.
