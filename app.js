@@ -1,5 +1,5 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
-import { slotFor, line, notation, restoreMatch } from "./match.js";
+import { analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
@@ -143,7 +143,7 @@ function loadPreferences() {
   try { Object.assign(preferences, JSON.parse(localStorage.getItem("whitChessPreferences") || "{}")); } catch { /* use friendly defaults */ }
   if (!["light","dark"].includes(preferences.theme)) preferences.theme = "light";
   if (!["whit","classic","candy","neon","wood","letters"].includes(preferences.pieceTheme)) preferences.pieceTheme = "classic";
-  if (!["pet","pawnawan","knight","force","jedi"].includes(preferences.difficulty)) preferences.difficulty = "knight";
+  if (![...tiers,"adaptive"].includes(preferences.difficulty)) preferences.difficulty = "knight";
   applyPreferences();
 }
 
@@ -162,7 +162,7 @@ function applyPreferences() {
     themeButton.setAttribute("aria-pressed", String(dark));
   }
   if ($("#pieceThemeSelect")) $("#pieceThemeSelect").value = preferences.pieceTheme;
-  if ($("#difficultySelect")) $("#difficultySelect").value = preferences.difficulty;
+  if (!activeSlot) $("#difficultySelect").value = preferences.difficulty;
 }
 
 function saveLocal(key, value) {
@@ -371,6 +371,7 @@ function awardXP(amount, reason = "Nice work!") {
 
 function updateProgressUI() {
   renderPractice();
+  showStats();
   const level = Math.floor((state.xp || 0) / 100) + 1;
   const within = (state.xp || 0) % 100;
   $("#levelBadge").textContent = `LV ${level}`;
@@ -732,6 +733,84 @@ let missionAwarded = false;
 const creditedMoves = new Set();
 const missions = { center: false, develop: false, castle: false };
 
+let grades = [];
+let activeTier = 2;
+let changedLevel = false;
+function effectiveTier() {
+  return $("#difficultySelect").value === "adaptive" ? activeTier : tiers.indexOf($("#difficultySelect").value);
+}
+
+function tierName(index) {
+  return $("#difficultySelect").querySelector('[value="' + tiers[index] + '"]').textContent.split(" · ")[0];
+}
+
+function showStats() {
+  const s = state.skills.matches;
+  const total = s ? s.win + s.draw + s.loss : 0;
+  const pct = (n,d) => d ? Math.round(n * 100 / d) + "%" : "—";
+  const metrics = [
+    ["Games",total], ["Win rate",pct(s?.win,total)], ["Best win streak",s?.best || 0],
+    ["Move accuracy",pct(s?.accurate,s?.moves)], ["Tactics solved",state.puzzles.length],
+    ["Tactic accuracy",pct(state.skills.tactics?.correct,state.skills.tactics?.attempts)]
+  ];
+  $("#statsGrid").replaceChildren(...metrics.map(([label, value]) => {
+    const item = document.createElement("div");
+    const amount = document.createElement("b");
+    amount.textContent = value;
+    item.append(amount,label);
+    return item;
+  }));
+  $("#resultsLine").textContent = total ? s.win + " wins · " + s.draw + " draws · " + s.loss + " losses" : "Finish a match to see your results.";
+  $("#trend").replaceChildren(...(s?.recent || []).map(result => {
+    const bar = document.createElement("li");
+    const mark = document.createElement("span");
+    mark.style.height = Math.max(3, result.accuracy) + "%";
+    mark.className = result.outcome;
+    bar.setAttribute("aria-label", result.outcome + ", " + result.accuracy + "%");
+    bar.append(mark, result.outcome[0].toUpperCase(), document.createElement("br"), result.accuracy + "%");
+    return bar;
+  }));
+  $("#adaptiveNote").hidden = $("#difficultySelect").value !== "adaptive";
+  const next = s?.tier ?? 2;
+  $("#adaptiveNote").textContent = "Adaptive · " + tierName(activeTier) +
+    (next !== activeTier ? ". Next game: " + tierName(next) : ". Two straight wins or losses adjust the next game by one level.");
+}
+
+function describeMove(move) {
+  return indexToSquare(move.from) + " → " + indexToSquare(move.to) +
+    (move.promotion ? " = " + pieceName(move.promotion) : "");
+}
+function showInsight(index) {
+  const ply = index % 2 ? index : index - 1;
+  const box = $("#insight");
+  box.hidden = ply < 1;
+  if (box.hidden) return;
+  const note = analyzeTurn(playGame, ply);
+  $("#insightTitle").textContent = "Your move " + ((ply + 1) / 2) + " · " + describeMove(note.played);
+  $("#insightReason").textContent = note.reason;
+  $("#insightLine").textContent = [
+    note.reply && "Possible reply " + describeMove(note.reply),
+    !note.sound && "Try " + describeMove(note.alternative) + " instead"
+  ].filter(Boolean).join(". ");
+}
+
+function keyPly() {
+  const worst = Math.max(...grades);
+  return worst >= 100 ? grades.indexOf(worst) * 2 + 1 : Math.max(1, grades.length * 2 - 1);
+}
+function updateRecap(status) {
+  $("#recap").hidden = !status.over;
+  if (!status.over) return;
+  const accuracy = Math.round(100 * grades.filter(loss => loss < 100).length / grades.length);
+  $("#matchResult").textContent = $("#turnLabel").textContent + " · " + accuracy + "% accuracy";
+  const note = analyzeTurn(playGame, keyPly());
+  $("#keyMove").textContent = "Move " + ((keyPly() + 1) / 2) + " · " + describeMove(note.played) + ". " + note.reason;
+}
+$("#keyReview").onclick = () => {
+  $("#reviewButton").click();
+  showPosition(keyPly());
+};
+
 let activeSlot = "";
 let lastWritten = "";
 let suspendSave = false;
@@ -741,7 +820,7 @@ function writeMatch() {
   if (suspendSave || !activeSlot) return;
   const data = JSON.stringify({
     version:1, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
-    credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
+    grades, activeTier, changedLevel, credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
     streak:whitCaptureStreak, visible:moveStory.length
   });
   if (data === lastWritten) return;
@@ -768,6 +847,11 @@ function openMatch() {
       playGame = restoreMatch(data);
       if (playGame.history.length) {
         $("#difficultySelect").value = data.level;
+        if (Number.isInteger(data.activeTier) && tiers[data.activeTier]) activeTier = data.activeTier;
+        changedLevel = data.changedLevel === true;
+        const count = Math.ceil(playGame.history.length / 2);
+        grades = Array.from({length:count}, (_,i) =>
+          Number.isFinite(data.grades?.[i]) ? data.grades[i] : analyzeTurn(playGame, i * 2 + 1).loss);
         for (const key of data.credits) creditedMoves.add(key);
         gameXP = creditedMoves.size;
         winAwarded = data.winAwarded === true;
@@ -802,7 +886,7 @@ function renderPlay() {
   else { turnLabel.textContent = playGame.turn === "w" ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === "w" ? "#48c9a6" : "#ffc947"; }
   $("#undoButton").disabled = playGame.history.length === 0;
   $("#reviewButton").disabled = botThinking || !playGame.history.length;
-  renderMoveLog(); updateMissions();
+  renderMoveLog(); updateMissions(); updateRecap(status); showStats();
   writeMatch();
   const last = playGame.lastMove;
   if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}${last.promotion ? ", promoted to " + pieceName(last.promotion) : ""}. ${turnLabel.textContent}`);
@@ -861,6 +945,7 @@ function makePlayerMove(move) {
   const before = playGame.board[move.to];
   const moved = playGame.move(move.from, move.to, move.promotion);
   if (!moved) return;
+  grades.push(analyzeTurn(playGame, playGame.history.length).loss);
   const captured = Boolean(before || moved.enPassant);
   if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
   else whitCaptureStreak = 0;
@@ -889,7 +974,7 @@ function scheduleReply() {
 function botMove() {
   botTimer = null;
   if (!botThinking || playGame.turn !== "b" || playGame.status().over) return;
-  const level = $("#difficultySelect").value;
+  const level = tiers[effectiveTier()];
   const move = coachMove(playGame, level);
   if (move) {
     playGame.move(move.from, move.to, move.promotion); moveStory.push({ side: "Whit", text: prettyMove(move) });
@@ -963,6 +1048,7 @@ function showPosition(step) {
   const label = `${index} of ${count} · ${description}`;
   reviewStep.setAttribute("aria-valuetext", label);
   $("#reviewStatus").textContent = label;
+  showInsight(index);
 }
 $("#reviewButton").onclick = () => {
   reviewStep.max = playGame.history.length;
@@ -983,6 +1069,12 @@ function renderMoveLog() {
 }
 
 function finishGame(status) {
+  if (!recorded) {
+    recorded = true;
+    state.skills.matches = recordResult(state.skills.matches, status, grades, effectiveTier(),
+      $("#difficultySelect").value === "adaptive" && !changedLevel);
+    saveProgress();
+  }
   if (status.type === "checkmate" && status.winner === "w") { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
   else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Whit found checkmate. Review the last few moves, then try again—you get stronger every game."); }
   else setCoach("🤝", "Draw", status.reason || "Stalemate! The side to move has no legal move and is not in check.");
@@ -1015,6 +1107,7 @@ $("#undoButton").addEventListener("click", () => {
   document.dispatchEvent(new Event("whit:cancel"));
   $("#moveCredit").textContent = "";
   if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
+    grades.length = Math.ceil(playGame.history.length / 2);
     Object.assign(missions, { center: false, develop: false, castle: false });
     for (const { lastMove } of [...playGame.history, playGame]) {
       if (lastMove && colorOf(lastMove.piece) === "w") trackMission(lastMove);
@@ -1026,7 +1119,10 @@ $("#newGameButton").addEventListener("click", newGame);
 $("#clearLog").addEventListener("click", () => { moveStory = []; renderMoveLog(); writeMatch(); });
 $("#themeToggle").addEventListener("click", () => { preferences.theme = preferences.theme === "dark" ? "light" : "dark"; savePreferences(); });
 $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTheme = event.target.value; savePreferences(); renderPlay(); renderOpenings(); renderChallenge(); });
-$("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); writeMatch(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
+$("#difficultySelect").addEventListener("change", event => { changedLevel ||= playGame.history.length > 0;
+  preferences.difficulty = event.target.value;
+  activeTier = state.skills.matches?.tier ?? 2;
+  savePreferences(); writeMatch(); showStats(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
   resetMatch();
@@ -1034,6 +1130,9 @@ function newGame() {
 }
 function resetMatch() {
   recorded = false;
+  grades = [];
+  activeTier = state.skills.matches?.tier ?? 2;
+  changedLevel = false;
   pendingPromotion = null;
   promotionDialog.close();
   $("#reviewDialog").close();

@@ -96,6 +96,9 @@
     <h2 id="reviewTitle">Review this game</h2>
     <div id="reviewBoard" class="board" role="grid" aria-label="Position in review"></div>
     <p id="reviewStatus" role="status"></p>
+    <section class="insight" id="insight" hidden>
+      <strong id="insightTitle"></strong><p id="insightReason"></p><b id="insightLine"></b>
+    </section>
     <input id="reviewStep" type="range" min="0" step="1" aria-label="Position in game">
     <div class="review-controls">
       <button class="action" id="reviewPrev">← Back</button>
@@ -124,6 +127,10 @@
             <div><span class="eyebrow">COACH MATCH</span><h1 id="playTitle">Your move, champion.</h1></div>
             <div class="turn-pill"><span id="turnDot"></span><strong id="turnLabel">Your turn</strong><small role="status" id="moveCredit"></small></div>
           </div>
+          <section id="recap" class="insight recap" hidden>
+            <strong id="matchResult"></strong><p id="keyMove"></p>
+            <button class="action primary" id="keyReview">Study this move</button>
+          </section>
           <div class="board-shell">
             <p class="sr-only" id="chessBoardInstructions">Use arrow keys to explore squares, Home or End for rank edges, and Enter or Space to select a piece or destination.</p>
             <div class="board" id="playBoard" role="grid" aria-label="Chess board" aria-describedby="chessBoardInstructions"></div>
@@ -137,6 +144,7 @@
             <button class="action" id="themeToggle" aria-pressed="false">🌙 Dark mode</button>
             <label class="difficulty-label">Coach level
               <select id="difficultySelect">
+                <option value="adaptive">Adaptive · Match my play</option>
                 <option value="pet">Pet O'Wand · Gentle</option>
                 <option value="pawnawan">Pawnawan · Learning</option>
                 <option value="knight" selected>Knight Shift · Tricky</option>
@@ -154,6 +162,7 @@
                 <option value="letters">Chess letters</option>
               </select>
             </label>
+            <p class="adaptive-note" id="adaptiveNote" hidden></p>
             <details class="sound-settings">
               <summary>Sound settings</summary>
               <label>Volume <input type="range" id="effectsVolume" min="0" max="100" step="5"><output for="effectsVolume" id="volumeLabel"></output></label>
@@ -181,6 +190,15 @@
               <li data-mission="castle"><span>○</span> Castle your king to safety</li>
             </ul>
           </div>
+          <details class="stats">
+            <summary>My stats</summary>
+            <p id="resultsLine"></p>
+            <div id="statsGrid"></div>
+            <h3>Last 10 games</h3>
+            <ol id="trend" aria-label="Move accuracy, oldest first"></ol>
+            <p>W win · D draw · L loss. Move accuracy counts decisions within a pawn of Coach Whit’s pick after one reply. This is a short tactical check, not a rating.</p>
+            <p>Only the first result of each game counts. Tactic accuracy includes retries and Daily Mate.</p>
+          </details>
           <div class="move-log-wrap">
             <p id="matchSave" class="save-note"></p>
             <div class="section-label"><span>MOVE STORY</span><button id="clearLog" title="Clear move story">Clear</button></div>

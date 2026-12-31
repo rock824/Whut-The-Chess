@@ -316,6 +316,47 @@ try {
     console.log("Offline reload, cache allowlist and coach reply passed");
     await testSync(browser,url,assert);
   }
+  if (engine === chromium) {
+    // Start adaptive mode at its gentlest tier and exercise actual wins.
+    await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("whutTheChessProgress"));
+      data.skills.matches = {win:0,loss:0,draw:0,moves:0,accurate:0,tier:0,recent:[]};
+      localStorage.setItem("whutTheChessProgress", JSON.stringify(data));
+    });
+    await page.reload({waitUntil:"networkidle"});
+    await page.evaluate(() => { Math.random = () => 0; });
+    await page.locator("#difficultySelect").selectOption("adaptive");
+    const stats = () => page.evaluate(() => JSON.parse(localStorage.getItem("whutTheChessProgress")).skills.matches);
+    for (let turn = 0; turn < 2; turn++) {
+      await page.locator("#newGameButton").click();
+      await play(52,36);
+      await play(61,34);
+      await play(59,31);
+      await page.locator('#playBoard [data-index="31"]').click();
+      await page.locator('#playBoard [data-index="13"]').click();
+      assert.match(await page.locator("#matchResult").innerText(),/You won/);
+      assert.equal((await stats()).win,turn+1);
+      if (!turn) {
+        await page.locator("#keyReview").click();
+        assert.ok(await page.locator("#insightReason").isVisible());
+        if (process.env.CHESS_SHOTS) await page.screenshot({path:"../study.png"});
+        await page.keyboard.press("Escape");
+        await page.locator("#undoButton").click();
+        await page.locator('#playBoard [data-index="31"]').click();
+        await page.locator('#playBoard [data-index="13"]').click();
+        assert.equal((await stats()).win,1);
+      }
+    }
+    assert.equal((await stats()).tier,1);
+    await page.reload({waitUntil:"networkidle"});
+    assert.match(await page.locator("#matchResult").innerText(),/You won/);
+    await page.locator(".stats summary").click();
+    assert.equal(await page.locator("#trend li").count(),2);
+    if (process.env.CHESS_SHOTS) await page.screenshot({path:"../stats.png",fullPage:true});
+    await page.locator("#newGameButton").click();
+    assert.match(await page.locator("#adaptiveNote").innerText(),/Pawnawan/);
+    console.log("Completed matches, replay guard, review, stats and adaptive tier passed");
+  }
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });

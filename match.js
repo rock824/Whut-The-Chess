@@ -1,4 +1,4 @@
-import { ChessGame, moveCode } from "./engine.js";
+import { ChessGame, moveCode, bestMove, evaluate } from "./engine.js";
 
 export const tiers = ["pet","pawnawan","knight","force","jedi"];
 export const slotFor = owner => "whit:match:1:" + (owner ? "player:" + owner : "guest");
@@ -19,4 +19,60 @@ export function restoreMatch(data) {
     if (!move || notation(move) !== code) throw Error("Illegal saved move");
   }
   return game;
+}
+
+// Compare two legal continuations using the same two-ply horizon as the hint.
+// Scores are from White's perspective. Never alter the live board or history.
+function scoreLine(position, move) {
+  let after = position.preview(move);
+  const reply = bestMove(after, 1);
+  if (reply) after = after.preview(reply);
+  const result = after.status();
+  const value = !result.over ? evaluate(after) :
+    result.winner === "w" ? 100000 : result.winner === "b" ? -100000 : 0;
+  return { value, reply };
+}
+
+export function analyzeTurn(game, ply) {
+  const before = new ChessGame();
+  before.restore(game.history[ply - 1]);
+  before.history = game.history.slice(0, ply - 1);
+  const played = (game.history[ply] ?? game).lastMove;
+  const alternative = bestMove(before, 2);
+  const actual = scoreLine(before, played);
+  const best = notation(played) === notation(alternative) ? actual : scoreLine(before, alternative);
+  const loss = Math.max(0, best.value - actual.value);
+  let reason;
+  if (actual.value === 100000) reason = "Checkmate. The king has no safe reply.";
+  else if (best.value === 100000) reason = "You had mate in one. Look for a check that covers every escape.";
+  else if (actual.value === -100000 && loss > 0) reason = "This allowed checkmate on the next move. Look for a way to protect your king.";
+  else if (loss >= 100 && actual.reply?.captured) reason = "Your opponent could take material. Check which pieces would be left unprotected.";
+  else if (loss >= 100 && alternative.captured) reason = "There was a stronger capture. Compare what each side can take back.";
+  else if (loss >= 100) reason = "Another move scored better after a reply. Compare the threats and piece safety.";
+  else reason = "This move held up well against the reply Coach Whit found.";
+  return { played, alternative, reply:actual.reply, loss, reason, sound:loss < 100 };
+}
+
+export function nextTier(index, results) {
+  const pair = results.slice(-2);
+  if (pair.length !== 2 || pair.some(r => !r.adaptive || r.tier !== index)) return index;
+  if (pair.every(r => r.outcome === "win")) return Math.min(tiers.length - 1, index + 1);
+  if (pair.every(r => r.outcome === "loss")) return Math.max(0, index - 1);
+  return index;
+}
+
+export function recordResult(previous, status, grades, tier, adaptive) {
+  const stats = { win:0, loss:0, draw:0, streak:0, best:0, accurate:0, moves:0,
+    tier:2, recent:[], ...previous };
+  const outcome = status.winner === "w" ? "win" : status.winner === "b" ? "loss" : "draw";
+  const accurate = grades.filter(loss => loss < 100).length;
+  const accuracy = Math.round(100 * accurate / grades.length);
+  stats[outcome]++;
+  stats.streak = outcome === "win" ? stats.streak + 1 : 0;
+  stats.best = Math.max(stats.best, stats.streak);
+  stats.moves += grades.length;
+  stats.accurate += accurate;
+  stats.recent = [...stats.recent, { outcome, accuracy, tier, adaptive }].slice(-10);
+  if (adaptive) stats.tier = nextTier(tier, stats.recent);
+  return stats;
 }

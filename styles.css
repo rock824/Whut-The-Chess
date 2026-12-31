@@ -338,3 +338,21 @@ html[data-theme="dark"] .board .piece.black { filter:drop-shadow(0 0 1px #fff) d
 
 .save-note { color:var(--muted); font-size:.84rem; margin:0 0 10px }
 .save-note:empty { display:none }
+
+.stats { margin-top:16px; border-top:1px solid var(--line); padding:8px 0; font-size:.9rem }
+.stats summary { cursor:pointer; padding:12px 0; font-weight:800 }
+.stats p,.insight p { margin:8px 0; line-height:1.5 }
+.stats h3 { font-size:.94rem; margin:14px 0 }
+#statsGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+#statsGrid div { padding:10px; border-radius:12px; background:var(--cream); font-size:.8rem }
+#statsGrid b { display:block; font-size:1.32rem }
+#trend { display:flex; gap:4px; padding:0; list-style:none; overflow-x:auto; margin:0 }
+#trend li { flex:1 0 33px; text-align:center; height:90px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; font-size:.72rem; font-weight:700 }
+#trend span { background:#9785f9; border-radius:6px; width:16px; max-height:54px; margin-bottom:4px }
+#trend .win { background:#2da389 }
+#trend .loss { background:#e85d64 }
+.insight,.adaptive-note { font-size:.92rem; line-height:1.45; background:#ede8ff; color:#30235d; border-radius:16px; padding:14px; margin:8px 0 }
+.recap { margin-bottom:16px; border-left:5px solid #7961df }
+.adaptive-note { flex:1 1 100% }
+#reviewDialog .insight p { font-size:.88rem }
+#reviewStatus { min-height:auto; margin-bottom:8px }
