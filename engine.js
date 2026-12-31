@@ -35,6 +35,14 @@ export class ChessGame {
 
   loadFEN(fen) {
     const [placement, turn = "w", castling = "-", ep = "-", half = "0", full = "1"] = fen.split(" ");
+    const ranks = placement.split("/");
+    if (ranks.length !== 8 || ranks.some(rank => !/^[1-8prnbqk]+$/i.test(rank) ||
+        [...rank].reduce((n, c) => n + (Number(c) || 1), 0) !== 8) ||
+        placement.split("K").length !== 2 || placement.split("k").length !== 2 ||
+        !/^[wb]$/.test(turn) || !/^(-|K?Q?k?q?)$/.test(castling) ||
+        !/^(-|[a-h][36])$/.test(ep) || !/^\d+$/.test(half) || !/^[1-9]\d*$/.test(full)) {
+      throw new Error("Invalid FEN");
+    }
     this.board = [];
     placement.split("/").forEach(row => {
       for (const char of row) {
@@ -144,7 +152,7 @@ export class ChessGame {
         const target = this.board[to];
         if (target && colorOf(target) !== color) {
           result.push({ from, to, piece, captured: target, promotion: r === promotionRow ? (color === "w" ? "Q" : "q") : null });
-        } else if (to === this.ep) {
+        } else if (!target && to === this.ep && this.board[to - dir*8] === (color === "w" ? "p" : "P")) {
           result.push({ from, to, piece, captured: color === "w" ? "p" : "P", enPassant: true });
         }
       });
@@ -162,11 +170,11 @@ export class ChessGame {
       if (!this.inCheck(color)) {
         const kingSide = color === "w" ? "K" : "k";
         const queenSide = color === "w" ? "Q" : "q";
-        if (this.castling.includes(kingSide) && !this.board[from + 1] && !this.board[from + 2] &&
+        if (from === (color === "w" ? 60 : 4) && this.board[from+3] === (color === "w" ? "R" : "r") && this.castling.includes(kingSide) && !this.board[from + 1] && !this.board[from + 2] &&
             !this.isAttacked(from + 1, enemy) && !this.isAttacked(from + 2, enemy)) {
           result.push({ from, to: from + 2, piece, captured: null, castle: "king" });
         }
-        if (this.castling.includes(queenSide) && !this.board[from - 1] && !this.board[from - 2] && !this.board[from - 3] &&
+        if (from === (color === "w" ? 60 : 4) && this.board[from-4] === (color === "w" ? "R" : "r") && this.castling.includes(queenSide) && !this.board[from - 1] && !this.board[from - 2] && !this.board[from - 3] &&
             !this.isAttacked(from - 1, enemy) && !this.isAttacked(from - 2, enemy)) {
           result.push({ from, to: from - 2, piece, captured: null, castle: "queen" });
         }
@@ -231,18 +239,18 @@ export class ChessGame {
   }
 
   move(from, to, promotion = null) {
+    if (![from, to].every(s => typeof s === "string" ? /^[a-h][1-8]$/.test(s) : Number.isInteger(s) && s >= 0 && s < 64)) return null;
     const fromIndex = typeof from === "string" ? squareToIndex(from) : from;
     const toIndex = typeof to === "string" ? squareToIndex(to) : to;
     const legal = this.moves(fromIndex).find(m => m.to === toIndex);
-    if (!legal) return null;
+    if (!legal || (promotion !== null && (!legal.promotion || typeof promotion !== "string" || !/^[qrbn]$/i.test(promotion)))) return null;
     if (promotion) legal.promotion = this.turn === "w" ? promotion.toUpperCase() : promotion.toLowerCase();
     this.history.push(this.snapshot());
     this.applyUnchecked(legal);
     return legal;
   }
 
-  status() {
-    const legal = this.moves();
+  status(legal = this.moves()) {
     if (!legal.length && this.inCheck()) return { over: true, type: "checkmate", winner: this.turn === "w" ? "b" : "w" };
     if (!legal.length) return { over: true, type: "stalemate", winner: null };
     if (this.halfmove >= 100) return { over: true, type: "draw", winner: null };
@@ -270,13 +278,14 @@ export function evaluate(game) {
 export function bestMove(game, depth = 2) {
   const rootColor = game.turn;
   const search = (position, remaining, alpha, beta) => {
-    const status = position.status();
+    const legal = position.moves();
+    const status = position.status(legal);
     if (status.over) {
-      if (status.type === "checkmate") return status.winner === "w" ? 999999 : -999999;
+      if (status.type === "checkmate") return status.winner === "w" ? 999999 + remaining : -999999 - remaining;
       return 0;
     }
     if (remaining === 0) return evaluate(position);
-    const legal = position.moves().sort((a, b) => (b.captured ? VALUES[typeOf(b.captured)] : 0) - (a.captured ? VALUES[typeOf(a.captured)] : 0));
+    legal.sort((a, b) => (b.captured ? VALUES[typeOf(b.captured)] : 0) - (a.captured ? VALUES[typeOf(a.captured)] : 0));
     if (position.turn === "w") {
       let value = -Infinity;
       for (const move of legal) {
@@ -296,12 +305,34 @@ export function bestMove(game, depth = 2) {
   };
   const legal = game.moves();
   if (!legal.length) return null;
-  const scored = legal.map(move => {
-    const next = game.clone(); next.applyUnchecked(move);
-    return { move, score: search(next, Math.max(0, depth - 1), -Infinity, Infinity) };
-  });
-  scored.sort((a, b) => rootColor === "w" ? b.score - a.score : a.score - b.score);
-  return scored[0].move;
+  let choice = null, bound = -Infinity;
+  const sign = rootColor === "w" ? 1 : -1;
+  for (const move of legal) {
+    const next = game.clone();
+    next.applyUnchecked(move);
+    const score = sign * search(next, Math.max(0, depth - 1),
+      sign === 1 ? bound : -Infinity, sign === -1 ? -bound : Infinity);
+    if (score > bound) { bound = score; choice = move; }
+  }
+  return choice;
+}
+
+export function coachMove(game, level, random = Math.random) {
+  const legal = game.moves();
+  if (game.status(legal).over) return null;
+  const pick = pool => pool[Math.floor(random() * pool.length)];
+  if (level === "pet") return pick(legal);
+  if (level === "pawnawan") {
+    const captures = legal.filter(move => move.captured);
+    return pick(captures.length && random() < .7 ? captures : legal);
+  }
+  if (level === "knight") {
+    const move = bestMove(game, 1);
+    const next = game.clone();
+    next.applyUnchecked(move);
+    return next.status().type === "checkmate" || random() < .72 ? move : pick(legal);
+  }
+  return bestMove(game, level === "jedi" ? 3 : 2);
 }
 
 export { START };

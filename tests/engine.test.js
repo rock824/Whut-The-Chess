@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ChessGame, squareToIndex, indexToSquare, moveCode, bestMove } from "../engine.js";
+import { ChessGame, squareToIndex, indexToSquare, moveCode, bestMove, coachMove } from "../engine.js";
 
 const game = new ChessGame();
 assert.equal(game.moves().length, 20, "starting position has 20 legal moves");
@@ -44,4 +44,26 @@ assert.equal(fork.board[squareToIndex("d6")], "q", "queen remains available to c
 const mateInOne = new ChessGame("7k/6pp/8/8/8/8/6PP/5RK1 w - - 0 1");
 assert.equal(moveCode(bestMove(mateInOne, 2)), "f1f8", "coach finds forced mate");
 
+assert.throws(() => new ChessGame("8/8/8/8/8/8/8/8 w"), /FEN/);
+assert.equal(new ChessGame().move("i2", "a4"), null);
+assert.equal(new ChessGame().move("e2", "e4", "Q"), null);
+const bare = new ChessGame("4k3/8/8/8/8/8/8/4K3 w KQ - 0 1");
+assert.equal(bare.move("e1","g1"), null);
+const blackMate = new ChessGame("5rk1/6pp/8/8/8/8/6PP/7K b - - 0 1");
+for (const level of ["pet","pawnawan","knight","force","jedi"]) {
+  const start = performance.now();
+  for (const position of [blackMate, mateInOne, new ChessGame()]) {
+    const before = position.snapshot();
+    const choice = coachMove(position, level, () => .99);
+    assert.ok(position.moves().some(m => moveCode(m) === moveCode(choice)));
+    assert.deepEqual(position.snapshot(), before);
+    if (position !== blackMate && position !== mateInOne) continue;
+    if (!["pet","pawnawan"].includes(level)) {
+      assert.equal(moveCode(choice), position === blackMate ? "f8f1" : "f1f8");
+    }
+  }
+  const elapsed = performance.now() - start;
+  console.log(level, Math.round(elapsed), "ms across three positions");
+  assert.ok(elapsed < 5000, level + " exceeded search regression budget");
+}
 console.log("All chess engine tests passed.");

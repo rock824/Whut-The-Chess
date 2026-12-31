@@ -1,4 +1,4 @@
-import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, moveCode, START } from "./engine.js";
+import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
 import { expandedStrategies } from "./strategy-data.js";
 
 const $ = selector => document.querySelector(selector);
@@ -589,17 +589,7 @@ function botMove() {
   botTimer = null;
   if (!botThinking || playGame.turn !== "b" || playGame.status().over) return;
   const level = $("#difficultySelect").value;
-  const choices = playGame.moves();
-  const captures = choices.filter(move => move.captured);
-  let move;
-  if (level === "pet") move = choices[Math.floor(Math.random() * choices.length)];
-  else if (level === "pawnawan") {
-    const pool = captures.length && Math.random() < .7 ? captures : choices;
-    move = pool[Math.floor(Math.random() * pool.length)];
-  } else if (level === "knight") {
-    move = Math.random() < .72 ? bestMove(playGame, 1) : choices[Math.floor(Math.random() * choices.length)];
-  } else if (level === "force") move = bestMove(playGame, 2);
-  else move = bestMove(playGame, 3);
+  const move = coachMove(playGame, level);
   if (move) {
     playGame.move(move.from, move.to); moveStory.push({ side: "Nova", text: prettyMove(move) });
     if (move.captured) whitCaptureStreak = 0;
