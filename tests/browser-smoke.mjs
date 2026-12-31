@@ -22,6 +22,7 @@ try {
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto(url,{waitUntil:"networkidle"});
   assert.equal(await page.locator("#playBoard .square").count(),64);
+  assert.match(await page.locator('#playBoard [data-index="40"]').getAttribute("aria-label"),/empty/);
   assert.equal(await page.locator("#whit-coach-panel").isHidden(),true);
   await page.locator(".whit-coach-toggle").click();
   assert.equal(await page.locator("#whit-coach-panel").isVisible(),true);
