@@ -533,6 +533,8 @@ let playSelected = null;
 let playLegal = [];
 let playHint = [];
 let botThinking = false;
+let botTimer = null;
+let matchGeneration = 0;
 let moveStory = [];
 let gameXP = 0;
 const missions = { center: false, develop: false, castle: false };
@@ -577,10 +579,14 @@ function makePlayerMove(move) {
   const status = playGame.status();
   if (status.over) { finishGame(status); renderPlay(); return; }
   coachAfterMove(moved); botThinking = true; renderPlay();
-  setTimeout(botMove, 460);
+  const generation = matchGeneration;
+  clearTimeout(botTimer);
+  botTimer = setTimeout(() => { if (generation === matchGeneration && botThinking && playGame.turn === "b") botMove(); }, 460);
 }
 
 function botMove() {
+  botTimer = null;
+  if (!botThinking || playGame.turn !== "b" || playGame.status().over) return;
   const level = $("#difficultySelect").value;
   const choices = playGame.moves();
   const captures = choices.filter(move => move.captured);
@@ -680,6 +686,9 @@ $("#pieceThemeSelect").addEventListener("change", event => { preferences.pieceTh
 $("#difficultySelect").addEventListener("change", event => { preferences.difficulty = event.target.value; savePreferences(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 function newGame() {
+  matchGeneration += 1;
+  clearTimeout(botTimer);
+  botTimer = null;
   whitCaptureStreak = 0;
   playGame = new ChessGame(); playSelected = null; playLegal = []; playHint = []; moveStory = []; botThinking = false; gameXP = 0;
   Object.keys(missions).forEach(key => delete missions[key]); Object.assign(missions, { center: false, develop: false, castle: false });
