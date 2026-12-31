@@ -472,7 +472,7 @@ function renderBoard(element, board, options = {}) {
     square.setAttribute("aria-selected", String(index === selected));
     square.setAttribute("aria-disabled", String(!onClick));
     if (element.id === "playBoard") square.tabIndex = index === (focusedSquare ?? selected ?? 60) ? 0 : -1;
-    square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ""}`);
+    square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ", empty"}${index === selected ? ", selected" : ""}${legal.some(item => item.to === index) ? ", legal destination" : ""}`);
     if (index === selected) square.classList.add("selected");
     const move = legal.find(item => item.to === index);
     if (move) square.classList.add("legal", move.captured ? "capture" : "quiet");
