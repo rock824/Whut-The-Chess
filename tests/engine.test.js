@@ -22,6 +22,27 @@ const promotion = new ChessGame("7k/P7/8/8/8/8/8/7K w - - 0 1");
 promotion.move("a7", "a8");
 assert.equal(promotion.board[squareToIndex("a8")], "Q", "pawn promotes to a queen");
 
+for (const [fen, from, to, symbols] of [
+  ["7k/P7/8/8/8/8/8/7K w - - 0 1", "a7", "a8", "QRBN"],
+  ["7k/8/8/8/8/8/1p6/R6K b - - 0 1", "b2", "a1", "qrbn"]
+]) {
+  const position = new ChessGame(fen);
+  const original = position.snapshot();
+  assert.deepEqual(position.moves(squareToIndex(from)).filter(m => m.to === squareToIndex(to))
+    .map(m => m.promotion), [...symbols]);
+  for (const piece of symbols) {
+    assert.equal(position.move(from, to, piece.toUpperCase()).promotion, piece);
+    assert.equal(position.board[squareToIndex(to)], piece);
+    assert.ok(position.undo());
+    assert.deepEqual(position.snapshot(), original);
+  }
+  assert.equal(position.move(from, to, "K"), null);
+  assert.deepEqual(position.snapshot(), original);
+}
+// A queen on c8 would stalemate. A rook leaves a winning position.
+const avoidStalemate = new ChessGame("8/k1P5/2K5/8/8/8/8/8 w - - 0 1");
+assert.equal(bestMove(avoidStalemate, 2).promotion, "R");
+
 const puzzlePositions = [
   ["7k/6pp/8/8/8/8/6PP/5RK1 w - - 0 1", "f1f8", "checkmate"],
   ["6k1/5ppp/8/8/8/8/6PP/3Q2K1 w - - 0 1", "d1d8", "checkmate"],

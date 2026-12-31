@@ -102,7 +102,13 @@ export class ChessGame {
       for (const move of this.pseudoMoves(i)) {
         const next = this.clone();
         next.applyUnchecked(move);
-        if (!next.inCheck(this.turn)) all.push(move);
+        if (next.inCheck(this.turn)) continue;
+        // All four promotions occupy the same square and leave our king equally safe.
+        if (move.promotion) {
+          for (const promotion of this.turn === "w" ? "QRBN" : "qrbn") {
+            all.push({ ...move, promotion });
+          }
+        } else all.push(move);
       }
     }
     return all;
@@ -243,9 +249,10 @@ export class ChessGame {
     if (![from, to].every(s => typeof s === "string" ? /^[a-h][1-8]$/.test(s) : Number.isInteger(s) && s >= 0 && s < 64)) return null;
     const fromIndex = typeof from === "string" ? squareToIndex(from) : from;
     const toIndex = typeof to === "string" ? squareToIndex(to) : to;
-    const legal = this.moves(fromIndex).find(m => m.to === toIndex);
-    if (!legal || (promotion !== null && (!legal.promotion || typeof promotion !== "string" || !/^[qrbn]$/i.test(promotion)))) return null;
-    if (promotion) legal.promotion = this.turn === "w" ? promotion.toUpperCase() : promotion.toLowerCase();
+    if (promotion !== null && (typeof promotion !== "string" || !/^[qrbn]$/i.test(promotion))) return null;
+    const legal = this.moves(fromIndex).find(m => m.to === toIndex &&
+      (promotion === null || typeOf(m.promotion) === promotion.toLowerCase()));
+    if (!legal) return null;
     this.history.push({ ...this.snapshot(), positionKey: this.repetitionKey() });
     this.applyUnchecked(legal);
     return legal;
