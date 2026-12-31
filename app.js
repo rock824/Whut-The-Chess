@@ -471,6 +471,7 @@ function renderBoard(element, board, options = {}) {
     square.setAttribute("role", "gridcell");
     square.setAttribute("aria-selected", String(index === selected));
     square.setAttribute("aria-disabled", String(!onClick));
+    if (element.id === "playBoard") square.tabIndex = index === (focusedSquare ?? selected ?? 60) ? 0 : -1;
     square.setAttribute("aria-label", `${indexToSquare(index)}${piece ? `, ${colorOf(piece) === "w" ? "white" : "black"} ${pieceName(piece)}` : ""}`);
     if (index === selected) square.classList.add("selected");
     const move = legal.find(item => item.to === index);
@@ -489,6 +490,29 @@ function renderBoard(element, board, options = {}) {
     element.append(square);
   });
   if (focusedSquare !== null) element.querySelector(`[data-index="${focusedSquare}"]`)?.focus({preventScroll:true});
+}
+
+// Roving keyboard focus on the play board, with no change to chess rules.
+const playBoardElement = document.getElementById("playBoard");
+playBoardElement.addEventListener("keydown", event => {
+  const square = event.target.closest(".square");
+  if (!square || !playBoardElement.contains(square)) return;
+  const directions = {ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]};
+  const delta = directions[event.key];
+  if (!delta && event.key !== "Home" && event.key !== "End") return;
+  event.preventDefault();
+  const index = Number(square.dataset.index);
+  const row = Math.floor(index/8), col = index%8;
+  const target = event.key === "Home" ? row*8 : event.key === "End" ? row*8+7 :
+    Math.max(0,Math.min(7,row+delta[0]))*8 + Math.max(0,Math.min(7,col+delta[1]));
+  if (target === index) return;
+  square.tabIndex = -1;
+  const next = playBoardElement.querySelector(`[data-index="${target}"]`);
+  if (next) { next.tabIndex = 0; next.focus(); }
+});
+function announceChessStatus(message) {
+  const region = document.getElementById("chessStatusAnnouncement");
+  if (region && region.textContent !== message) region.textContent = message;
 }
 
 function pieceName(piece) {
@@ -522,6 +546,7 @@ function renderPlay() {
   else { turnLabel.textContent = playGame.turn === "w" ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === "w" ? "#48c9a6" : "#ffc947"; }
   $("#undoButton").disabled = botThinking || playGame.history.length === 0;
   renderMoveLog(); updateMissions();
+  announceChessStatus(turnLabel.textContent);
 }
 
 function playClick(index) {
