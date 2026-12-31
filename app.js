@@ -1,6 +1,6 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
 import { positions } from "./positions.js";
-import { exportPGN, analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
+import { remaining, makeClock, flagResult, exportPGN, analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
@@ -771,6 +771,47 @@ let playerSide = "w", flipped = false;
 const firstPly = side => side === "b" ? 2 : 1;
 const playerMoves = () => Math.floor((playGame.history.length + (playerSide === "w" ? 1 : 0)) / 2);
 let reviewGame, reviewSide;
+let clock = null, timeoutResult = null, reviewResult = null;
+const matchStatus = () => timeoutResult ?? playGame.status();
+function showClock() {
+  const panel = $("#clocks");
+  panel.hidden = !clock;
+  if (!clock) return;
+  for (const side of ["w","b"]) {
+    const live = side === playGame.turn && !timeoutResult && !clock.done;
+    const seconds = Math.ceil((live ? remaining(clock,side) : clock[side]) / 1000);
+    const cell = $("#clock-" + side);
+    cell.textContent = (playerSide === side ? "You" : "Whit") + " · " +
+      Math.floor(seconds/60) + ":" + String(seconds%60).padStart(2,"0");
+    cell.classList.toggle("running",live);
+    cell.classList.toggle("urgent",live && seconds <= 10);
+  }
+}
+function checkClock() {
+  if (timeoutResult) return false;
+  if (!clock || clock.done) return true;
+  if (remaining(clock,playGame.turn) > 0) return true;
+  timeoutResult = flagResult(playGame,playGame.turn);
+  clock[playGame.turn] = 0;
+  cancelReply();
+  botThinking = false;
+  pendingPromotion = null;
+  promotionDialog.close();
+  playSelected = null; playLegal = []; playHint = [];
+  finishGame(timeoutResult);
+  renderPlay();
+  return false;
+}
+function passClock(side, at) {
+  if (!clock) return;
+  clock[side] = remaining(clock, side, at) + clock.bonus*1000;
+  clock.since = Date.now();
+  clock.done = playGame.status().over;
+}
+setInterval(() => {
+  if (clock && !clock.done && !timeoutResult && checkClock()) showClock();
+},200);
+
 let playSelected = null;
 let playLegal = [];
 let playHint = [];
@@ -882,6 +923,12 @@ function keyPly() {
 function updateRecap(status) {
   $("#recap").hidden = !status.over;
   if (!status.over) return;
+  $("#keyReview").hidden = !grades.length;
+  if (!grades.length) {
+    $("#matchResult").textContent = $("#turnLabel").textContent;
+    $("#keyMove").textContent = "No moves to study yet.";
+    return;
+  }
   const accuracy = Math.round(100 * grades.filter(loss => loss < 100).length / grades.length);
   $("#matchResult").textContent = $("#turnLabel").textContent + " · " + accuracy + "% accuracy";
   const note = analyzeTurn(playGame, keyPly());
@@ -900,7 +947,7 @@ let recorded = false;
 function writeMatch() {
   if (suspendSave || !activeSlot) return;
   const data = JSON.stringify({
-    version:1, playerSide, flipped, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
+    version:1, clock, playerSide, flipped, moves:line(playGame).map(notation), level:$("#difficultySelect").value,
     grades, activeTier, changedLevel, credits:[...creditedMoves], winAwarded, missionAwarded, recorded,
     streak:whitCaptureStreak, visible:moveStory.length
   });
@@ -918,6 +965,7 @@ function openMatch() {
   const slot = slotFor(account.owner);
   if (activeSlot === slot) return;
   activeSlot = slot;
+  $("#timeMode").value = "off"; $("#timeSettings").hidden = true;
   lastWritten = "";
   suspendSave = true;
   resetMatch();
@@ -929,7 +977,12 @@ function openMatch() {
       playerSide = data.playerSide === "b" ? "b" : "w";
       flipped = data.flipped ?? playerSide === "b";
       $("#sideChoice").value = playerSide;
-      if (playGame.history.length || playerSide === "b") {
+      const c = data.clock;
+      if (c && makeClock(c.minutes,c.bonus) && [c.w,c.b,c.since].every(n=>Number.isFinite(n) && n>=0)) {
+        clock = {...c,done:playGame.status().over};
+        if (!clock.done && c[playGame.turn] === 0) timeoutResult = flagResult(playGame,playGame.turn);
+      }
+      if (clock || playGame.history.length || playerSide === "b") {
         $("#difficultySelect").value = data.level;
         if (Number.isInteger(data.activeTier) && tiers[data.activeTier]) activeTier = data.activeTier;
         changedLevel = data.changedLevel === true;
@@ -946,7 +999,7 @@ function openMatch() {
         for (const move of moves) if (colorOf(move.piece) === playerSide) trackMission(move);
         moveStory = moves.slice(Math.max(0, moves.length - data.visible)).map(move =>
           ({ side:colorOf(move.piece) === playerSide ? "You" : "Whit", text:prettyMove(move) }));
-        const ended = playGame.status().over;
+        const ended = matchStatus().over;
         botThinking = !ended && playGame.turn !== playerSide;
         setCoach("♞", ended ? "Game complete" : "Welcome back!", ended
           ? "Review the final position or start a new game." : "Your moves are restored. Check the last move before you continue.");
@@ -959,17 +1012,19 @@ function openMatch() {
   }
   renderPlay();
   suspendSave = false;
+  checkClock();
 }
 
 function renderPlay() {
   renderBoard($("#playBoard"), playGame.board, { selected: playSelected, legal: playLegal, hint: playHint, lastMove: playGame.lastMove, onClick: playClick });
-  const status = playGame.status();
+  const status = matchStatus();
+  showClock();
   const turnLabel = $("#turnLabel"), turnDot = $("#turnDot");
-  if (status.over) { turnLabel.textContent = status.type === "checkmate" ? (status.winner === playerSide ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
+  if (status.over) { turnLabel.textContent = timeoutResult ? (!status.winner ? "Draw on time" : status.winner === playerSide ? "You won on time" : "Coach wins on time") : status.type === "checkmate" ? (status.winner === playerSide ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
   else if (botThinking) { turnLabel.textContent = "Coach is thinking…"; turnDot.style.background = "#ffc947"; }
   else { turnLabel.textContent = playGame.turn === playerSide ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === playerSide ? "#48c9a6" : "#ffc947"; }
-  $("#undoButton").disabled = playerMoves() === 0;
-  $("#reviewButton").disabled = botThinking || !playGame.history.length;
+  $("#undoButton").disabled = !!clock || playerMoves() === 0;
+  $("#reviewButton").disabled = botThinking || !playGame.history.length || (!!clock && !status.over);
   renderMoveLog(); updateMissions(); updateRecap(status); showStats();
   writeMatch();
   const last = playGame.lastMove;
@@ -1008,7 +1063,7 @@ for (const button of $$(".promotion-options button")) {
 }
 
 function playClick(index) {
-  if (botThinking || playGame.turn !== playerSide || playGame.status().over) return;
+  if (botThinking || playGame.turn !== playerSide || !checkClock() || matchStatus().over) return;
   const piece = playGame.board[index];
   if (playSelected !== null) {
     const move = playLegal.find(item => item.to === index);
@@ -1027,6 +1082,8 @@ function playClick(index) {
 let whitCaptureStreak = 0;
 function whitReact(type) { document.dispatchEvent(new CustomEvent("whit:reaction", {detail:{type}})); }
 function makePlayerMove(move) {
+  if (!checkClock()) return;
+  const at = Date.now();
   const before = playGame.board[move.to];
   const moved = playGame.move(move.from, move.to, move.promotion);
   if (!moved) return;
@@ -1036,6 +1093,7 @@ function makePlayerMove(move) {
   else whitCaptureStreak = 0;
   if (moved.promotion) whitReact("promotion");
   sound(moved.promotion ? "promote" : moved.castle ? "castle" : captured ? "capture" : "move");
+  passClock(playerSide, at);
   moveStory.push({ side: "You", text: prettyMove(moved) });
   const creditKey = playGame.history.length + ":" + moveCode(moved);
   if (gameXP < 20 && !creditedMoves.has(creditKey)) {
@@ -1081,8 +1139,11 @@ function botMove() {
 }
 
 function finishReply(move) {
+  if (!checkClock()) return;
   if (move) {
+    const side = playGame.turn, at = Date.now();
     playGame.move(move.from, move.to, move.promotion); moveStory.push({ side: "Whit", text: prettyMove(move) });
+    passClock(side,at);
     if (move.captured) whitCaptureStreak = 0;
     sound(playGame.inCheck() ? "check" : move.promotion ? "promote" : move.castle ? "castle" : move.captured ? "capture" : "move");
   }
@@ -1156,7 +1217,8 @@ function showPosition(step) {
   showInsight(index);
 }
 $("#reviewButton").onclick = () => openReview(playGame,playerSide);
-function openReview(game,side) {
+function openReview(game,side,result = matchStatus()) {
+  reviewResult = result;
   reviewGame = game;
   reviewSide = side;
   reviewStep.max = reviewGame.history.length;
@@ -1170,7 +1232,7 @@ $("#reviewNext").onclick = () => showPosition(reviewStep.valueAsNumber + 1);
 $("#savePGN").onclick = () => {
   const link = document.createElement("a");
   link.download = "Whit-the-Chess.pgn";
-  link.href = URL.createObjectURL(new Blob([exportPGN(reviewGame,reviewSide)], {type:"application/x-chess-pgn"}));
+  link.href = URL.createObjectURL(new Blob([exportPGN(reviewGame,reviewSide,reviewResult)], {type:"application/x-chess-pgn"}));
   document.body.append(link);
   link.click();
   link.remove();
@@ -1192,13 +1254,18 @@ function finishGame(status) {
       $("#difficultySelect").value === "adaptive" && !changedLevel, playerSide);
     saveProgress();
   }
+  if (status.type === "timeout") {
+    setCoach("⏱", "Time’s up", status.reason);
+    if (status.winner === playerSide) celebrate();
+    return;
+  }
   if (status.type === "checkmate" && status.winner === playerSide) { whitReact("checkmate"); setCoach("🏆", "Checkmate!", "You won by trapping the king. That's worth a big victory bonus!"); if (!winAwarded) { winAwarded = true; awardXP(50, "Game won"); } celebrate(); sound("success"); }
   else if (status.type === "checkmate") { whitReact("defeat"); setCoach("🤝", "Good game", "Coach Whit found checkmate. Review the last few moves, then try again—you get stronger every game."); }
   else setCoach("🤝", "Draw", status.reason || "Stalemate! The side to move has no legal move and is not in check.");
 }
 
 $("#hintButton").addEventListener("click", () => {
-  if (botThinking || playGame.turn !== playerSide || playGame.status().over) return;
+  if (botThinking || playGame.turn !== playerSide || !checkClock() || matchStatus().over) return;
   const move = bestMove(playGame, 2); if (!move) return;
   playHint = [move.from, move.to];
   const after = playGame.preview(move);
@@ -1241,11 +1308,18 @@ $("#difficultySelect").addEventListener("change", event => { changedLevel ||= pl
   savePreferences(); writeMatch(); showStats(); showToast(`${event.target.selectedOptions[0].textContent} selected`); });
 
 $("#flipBoard").onclick = () => { flipped = !flipped; renderPlay(); };
+$("#timeMode").onchange = () => { $("#timeSettings").hidden = $("#timeMode").value === "off"; };
 $("#startSetup").onclick = newGame;
 function newGame() {
+  const timed = $("#timeMode").value === "on";
+  if (timed && (!$("#minutes").reportValidity() || !$("#bonus").reportValidity())) {
+    $(".setup").open = true;
+    return;
+  }
   const side = $("#sideChoice").value;
   $(".setup").open = false;
   resetMatch();
+  if (timed) clock = makeClock($("#minutes").valueAsNumber,$("#bonus").valueAsNumber);
   playerSide = side;
   $("#sideChoice").value = side;
   flipped = side === "b";
@@ -1257,6 +1331,7 @@ function newGame() {
   renderPlay();
 }
 function resetMatch() {
+  clock = timeoutResult = null;
   playerSide = $("#sideChoice").value = "w";
   flipped = false;
   recorded = false;

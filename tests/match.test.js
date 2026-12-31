@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { exportPGN, analyzeTurn, nextTier, recordResult, restoreMatch, notation, line, slotFor } from "../match.js";
+import { makeClock, remaining, flagResult, exportPGN, analyzeTurn, nextTier, recordResult, restoreMatch, notation, line, slotFor } from "../match.js";
 
 const saved = {version:1, credits:[], level:"knight", moves:["e2e4","a7a6","e4e5","d7d5"]};
 assert.notEqual(slotFor("guest"),slotFor(null));
@@ -46,3 +46,10 @@ const draw = restoreMatch({...saved,moves:Array(2).fill(["g1f3","g8f6","f3g1","f
 assert.match(exportPGN(draw), /Ng8 1\/2-1\/2/);
 assert.equal(draw.history.length,8);
 console.log("PGN notation, promotions, en passant, disambiguation and results passed.");
+
+const clock = makeClock(1,2,100);
+assert.equal(remaining(clock,"w",1600),58500);
+assert.equal(remaining(clock,"w",62000),0);
+assert.equal(makeClock(0,1),null);
+assert.equal(flagResult(game,"b").winner,"w");
+assert.match(exportPGN(game,"b",flagResult(game,"b")),/time forfeit/);

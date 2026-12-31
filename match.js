@@ -101,12 +101,12 @@ function algebraic(game, move) {
 }
 
 // Only standard-start matches are played here. Keep account and device details out.
-export function exportPGN(game, side = "w") {
-  const status = game.status();
+export function exportPGN(game, side = "w", status = game.status()) {
   const result = !status.over ? "*" : !status.winner ? "1/2-1/2" :
     status.winner === "w" ? "1-0" : "0-1";
   const tags = { Event:"Whit the Chess", Site:"?", Date:"????.??.??", Round:"?",
     White:side === "w" ? "Player" : "Coach Whit", Black:side === "b" ? "Player" : "Coach Whit", Result:result };
+  if (status.type === "timeout") tags.Termination = "time forfeit";
   const headers = Object.entries(tags).map(([k,v]) => '[' + k + ' "' + v + '"]').join("\n");
   const replay = new ChessGame();
   const moves = [];
@@ -124,4 +124,23 @@ export function exportPGN(game, side = "w") {
     rows[i] += (rows[i] ? " " : "") + token;
   }
   return headers + "\n\n" + rows.join("\n") + "\n\n";
+}
+
+export function makeClock(minutes, bonus, now = Date.now()) {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 90 ||
+      !Number.isInteger(bonus) || bonus < 0 || bonus > 60) return null;
+  return {minutes, bonus, w:minutes*60000, b:minutes*60000, since:now};
+}
+
+export function remaining(clock, side, now = Date.now()) {
+  return Math.max(0, clock[side] - Math.max(0,now - clock.since));
+}
+
+export function flagResult(game, side) {
+  const opponent = side === "w" ? "b" : "w";
+  const pieces = game.board.filter(p => p && p.toLowerCase() !== "k");
+  const own = pieces.filter(p => (p === p.toUpperCase()) === (opponent === "w"));
+  const bare = !own.length || (pieces.length === 1 && /^[bn]$/i.test(own[0]));
+  return {over:true,type:"timeout",winner:bare ? null : opponent,
+    reason:bare ? "Time ran out. The opponent lacks mating material." : "Time ran out."};
 }

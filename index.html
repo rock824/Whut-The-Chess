@@ -136,8 +136,15 @@
           <details class="setup">
             <summary>Next game settings</summary>
             <label>Play as <select id="sideChoice"><option value="w">White</option><option value="b">Black</option></select></label>
+            <label>Time per side <select id="timeMode"><option value="off">Untimed</option><option value="on">Custom clock</option></select></label>
+            <div id="timeSettings" hidden>
+              <label>Minutes <input id="minutes" type="number" min="1" max="90" value="5" required></label>
+              <label>Seconds added per move <input id="bonus" type="number" min="0" max="60" value="3" required></label>
+              <p>Clocks run from start, even when you leave or reload. Timed games have no undo or live review.</p>
+            </div>
             <button class="action primary" id="startSetup">Start new game</button>
           </details>
+          <div id="clocks" hidden><span id="clock-w"></span><span id="clock-b"></span></div>
           <div class="board-shell">
             <p class="sr-only" id="chessBoardInstructions">Use arrow keys to explore squares, Home or End for rank edges, and Enter or Space to select a piece or destination.</p>
             <div class="board" id="playBoard" role="grid" aria-label="Chess board" aria-describedby="chessBoardInstructions"></div>

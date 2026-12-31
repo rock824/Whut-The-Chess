@@ -415,6 +415,30 @@ try {
   assert.equal(await page.locator("#moveLog .move-number").count(),1);
   assert.equal(await page.innerText("#turnLabel"),"Your turn");
   console.log("Black opening, rotation, keyboard, restore, analysis and undo passed.");
+  await page.evaluate(()=>sessionStorage.removeItem("testDay"));
+  await page.click(".setup summary");
+  await page.selectOption("#sideChoice","w");
+  await page.selectOption("#timeMode","on");
+  await page.fill("#minutes","1");
+  await page.fill("#bonus","10");
+  await page.click("#startSetup");
+  await page.click('#playBoard [data-index="52"]');
+  await page.click('#playBoard [data-index="36"]');
+  await page.waitForFunction(()=>document.querySelector("#turnLabel").textContent === "Your turn");
+  assert.ok(await page.isDisabled("#undoButton"));
+  assert.match(await page.innerText("#clock-w"),/1:0[5-9]|1:10/);
+  await page.evaluate(() => {
+    const slot="whit:match:1:guest";
+    const save=JSON.parse(localStorage.getItem(slot));
+    save.clock.since -= 80000;
+    localStorage.setItem(slot,JSON.stringify(save));
+  });
+  await page.reload({waitUntil:"networkidle"});
+  assert.match(await page.innerText("#turnLabel"),/time/);
+  await page.reload({waitUntil:"networkidle"});
+  assert.match(await page.innerText("#turnLabel"),/time/);
+  assert.ok(await page.isEnabled("#reviewButton"));
+  console.log("Timed increment, expiration, persistence and review passed.");
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {get() { throw new DOMException("Blocked","SecurityError"); }});
   });
