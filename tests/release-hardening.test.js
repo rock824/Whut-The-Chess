@@ -23,4 +23,5 @@ assert.match(css, /prefers-reduced-motion:reduce/, "piece animation honors reduc
 assert.match(coach, /coachAutoOpened/, "coach reaction auto dismisses");
 assert.match(coach, /whitChessCinematicReactions/, "cinematic reaction preference persists");
 assert.match(coach, /cinematicReactionsEnabled = reactionSetting.checked/, "reaction toggle updates state");
+assert.match(app, /Math\.floor\(i \/ 2\) \+ 1/, "move log uses full move numbers");
 console.log("Release-hardening source regression checks passed.");
