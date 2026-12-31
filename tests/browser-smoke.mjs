@@ -8,6 +8,18 @@ const root = process.env.CHESS_ROOT || process.cwd();
 const mime = {".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
 const server = createServer(async (req,res)=>{
   const pathname = new URL(req.url,"http://localhost").pathname;
+  // Serve a signed-out fixture to the page and service worker. Never contact
+  // the production profile API, even when the shell is reloaded from cache.
+  if (pathname === "/config.js") {
+    res.writeHead(200, {"Content-Type":"text/javascript"});
+    res.end("window.WHIT_CHESS_CONFIG = Object.freeze({apiBase:location.origin});");
+    return;
+  }
+  if (pathname === "/api/me") {
+    res.writeHead(401, {"Content-Type":"application/json"});
+    res.end('{"detail":"Local test session"}');
+    return;
+  }
   if (!/^\/[\w.-]+\.(?:html|css|js|svg|webmanifest|png)$/.test(pathname) && pathname !== "/") {
     res.writeHead(404); res.end(); return;
   }
@@ -234,6 +246,8 @@ try {
     await square(58).click();
     await square(2).click();
     assert.match(await page.locator("#challengeFeedback").innerText(),/Checkmate/);
+    await page.locator("#nextChallenge").click();
+    assert.ok(await page.locator("#puzzleHint").isVisible());
     assert.equal(await xp(),beforeDaily+15);
     await page.reload({waitUntil:"networkidle"});
     await challenges.click();

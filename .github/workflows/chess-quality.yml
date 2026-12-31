@@ -9,6 +9,9 @@ on:
       - '**.mjs'
       - '**.css'
       - '**.html'
+      - '**.webmanifest'
+      - '**.png'
+      - '**.svg'
       - package-lock.json
       - package.json
       - '.github/workflows/chess-quality.yml'

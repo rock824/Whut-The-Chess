@@ -1015,7 +1015,7 @@ function renderPractice() {
   const done = record?.last === dayNumber();
   const streak = record?.last >= dayNumber() - 1 ? record.streak : 0;
   $("#dailyTitle").textContent = dailyPuzzle().name;
-  $("#dailyProgress").textContent = [done ? "Solved today" : "Mate in one", streak + " day streak", "Resets at 00:00 UTC"].join(" · ");
+  $("#dailyProgress").textContent = [done ? "Solved today" : "Mate in one", streak + "-day streak", "Resets at 00:00 UTC"].join(" · ");
   $("#dailyStart").textContent = done ? "Replay" : "Play +15 XP";
   const count = reviews().length;
   $("#reviewCount").textContent = count ? count + (count === 1 ? " puzzle to review" : " puzzles to review")
@@ -1063,7 +1063,7 @@ function setChallengeMode(mode) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   });
   $("#nextChallenge").textContent = mode === "daily" ? "Back to tactics" : "Next challenge →";
-  $("#nextChallenge").style.display = mode === "puzzles" ? "block" : "none";
+  $("#nextChallenge").style.display = mode === "puzzles" || mode === "daily" ? "block" : "none";
   resetChallenge();
 }
 
