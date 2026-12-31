@@ -214,3 +214,24 @@ html[data-theme="dark"] .nav-tab:not(.active) { color:#e0dafa }
   .section-intro h1 { font-size:1.65rem }
   .coach-panel,.challenge-side,.opening-notes { overflow-wrap:anywhere }
 }
+
+.lesson-check { margin:20px 0; border:2px solid #9281e4; border-radius:18px; min-width:0; padding:12px 16px }
+.lesson-check legend { color:#ffda74; font-weight:800; padding:0 8px }
+#lessonChoices { display:flex; flex-wrap:wrap; gap:10px }
+#lessonChoices button { min-height:44px; white-space:normal }
+#lessonResult { line-height:1.5; color:#b6f7e5 }
+
+.board { container-type:inline-size }
+.board .square { font-size:10.5cqi }
+.board .coord { opacity:1; color:#271b49; font:800 clamp(8px,2.05cqi,13px)/1 system-ui }
+.board .dark .coord { color:white; text-shadow:0 1px 2px #281a5d }
+.board .coord.rank { left:1px; top:1px }
+.board .coord.file { bottom:1px; right:1px }
+.toast { width:max-content; max-width:calc(100vw - 24px) }
+@media(max-width:560px) {
+  .mode-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .mode-tabs button,.strategy-tabs button { min-height:44px; font-size:.8rem; padding:8px 3px; white-space:normal }
+  .strategy-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .whit-strip { padding:8px 12px 0 }
+  .whit-coach-toggle { padding:8px 14px }
+}

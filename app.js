@@ -543,6 +543,9 @@ function pieceName(piece) {
 }
 
 function switchView(name) {
+  $("#toast").classList.remove("show");
+  $("#confetti").replaceChildren();
+  document.dispatchEvent(new Event("whit:cancel"));
   $$(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
   $$(".nav-tab").forEach(v => v.classList.toggle("active", v.dataset.viewTarget === name));
   $$(".nav-tab").forEach(tab => tab.setAttribute("aria-current", String(tab.classList.contains("active"))));
@@ -718,18 +721,48 @@ function newGame() {
 
 // Lessons
 let activeLesson = 0;
+let passedLesson = null;
+const checks = [
+  ["A white pawn on e4 can capture which enemy piece?", ["One on e5", "One on d5", "One on e3"], 1, "White pawns capture one square diagonally toward rank eight."],
+  ["Which jump can a knight make from d4 on an empty board?", ["d6", "f6", "f5"], 2, "Two files right and one rank up makes an L."],
+  ["A bishop starts on a dark square. Where can it finish?", ["Another dark square", "Only a light square", "Either color"], 0, "A diagonal step always stays on the same color."],
+  ["Which rook move works on an empty board?", ["a1 to h8", "a1 to b3", "a1 to a8"], 2, "The rook follows a file or rank."],
+  ["Which move can a queen make on an empty board?", ["d4 to f5", "d4 to g7", "d4 to e6"], 1, "The queen can follow the d4 to g7 diagonal."],
+  ["Which square may a king move to?", ["A safe adjacent empty square", "A square attacked by a pawn", "A square beside the enemy king"], 0, "A king must stay out of attack, even when capturing."]
+];
+
+function renderCheck() {
+  passedLesson = null;
+  const [question, choices, answer, explanation] = checks[activeLesson];
+  $("#lessonQuestion").textContent = question;
+  $("#lessonResult").textContent = "";
+  $("#lessonChoices").replaceChildren(...choices.map((label, index) => {
+    const button = document.createElement("button");
+    button.className = "action";
+    button.textContent = label;
+    button.onclick = () => {
+      const correct = index === answer;
+      passedLesson = correct ? activeLesson : null;
+      $("#lessonResult").textContent = (correct ? "Correct! " : "Try again. ") + explanation;
+      $("#completeLesson").disabled = !correct || state.lessons.includes(activeLesson);
+      sound(correct ? "success" : "error");
+    };
+    return button;
+  }));
+}
 function renderLessons() {
   $("#lessonList").innerHTML = lessons.map((lesson, i) => `<button class="lesson-button ${i === activeLesson ? "active" : ""}" data-lesson="${i}"><span class="mini-piece">${lesson.piece}</span><span><strong>${lesson.name}</strong><small>${lesson.time}</small></span><span class="check">${state.lessons.includes(i) ? "✓" : ""}</span></button>`).join("");
-  $$('[data-lesson]').forEach(button => button.addEventListener("click", () => { activeLesson = Number(button.dataset.lesson); renderLessons(); }));
+  $$('[data-lesson]').forEach(button => button.addEventListener("click", () => { activeLesson = Number(button.dataset.lesson); renderLessons(); $(`[data-lesson="${activeLesson}"]`).focus({preventScroll:true}); }));
   const lesson = lessons[activeLesson];
   $("#lessonPiece").textContent = lesson.piece; $("#lessonKicker").textContent = `LESSON ${activeLesson + 1} OF ${lessons.length}`; $("#lessonTitle").textContent = lesson.name; $("#lessonLead").textContent = lesson.lead;
   $("#lessonRules").innerHTML = lesson.rules.map(rule => `<div class="lesson-rule"><span>✦</span><p>${rule}</p></div>`).join("");
-  const done = state.lessons.includes(activeLesson); $("#completeLesson").textContent = done ? "✓ Lesson complete" : "Mark lesson complete +20 XP"; $("#completeLesson").classList.toggle("done", done); $("#completeLesson").disabled = done;
+  renderCheck();
+  const done = state.lessons.includes(activeLesson); $("#completeLesson").textContent = done ? "✓ Lesson complete" : "Complete quick check · +20 XP"; $("#completeLesson").classList.toggle("done", done); $("#completeLesson").disabled = true;
   updateProgressUI();
 }
 
 $("#completeLesson").addEventListener("click", () => {
-  if (state.lessons.includes(activeLesson)) return;
+  if (passedLesson !== activeLesson || state.lessons.includes(activeLesson)) return;
   state.lessons.push(activeLesson); awardXP(20, "Lesson complete"); celebrate(); sound("success"); renderLessons();
 });
 
@@ -772,6 +805,7 @@ $$('[data-strategy]').forEach(button => button.addEventListener("click", () => {
 }));
 
 // Challenge arcade
+const reviewQueue = new Set();
 let challengeMode = "puzzles", puzzleIndex = 0, puzzleGame = new ChessGame(puzzles[0].fen), puzzleSelected = null, puzzleLegal = [];
 let coordinateTarget = "e4", valuePiece = "N", quest = null;
 
@@ -834,11 +868,12 @@ function puzzleClick(index) {
       const code = moveCode(move), correct = code === puzzles[puzzleIndex].answer;
       state.skills.tactics ||= { attempts: 0, correct: 0 }; state.skills.tactics.attempts += 1;
       if (correct) {
+        reviewQueue.delete(puzzleIndex);
         state.skills.tactics.correct += 1;
         whitReact("puzzle");
         puzzleGame.move(move.from, move.to); sound("success"); feedback("🏆", "Pattern found!", "Excellent. You found the forcing move before the opponent could escape.");
         if (!state.puzzles.includes(puzzleIndex)) { state.puzzles.push(puzzleIndex); awardXP(30, "Puzzle solved"); celebrate(); }
-      } else { sound("error"); feedback("↶", "Good try—look again", puzzles[puzzleIndex].hint); }
+      } else { reviewQueue.add(puzzleIndex); sound("error"); feedback("↶", "Good try—look again", puzzles[puzzleIndex].hint); }
       saveProgress();
       puzzleSelected = null; puzzleLegal = []; renderChallenge(); return;
     }
@@ -925,7 +960,12 @@ function feedback(icon, title, text) { $("#challengeFeedback").innerHTML = `<spa
 function randomSquare() { return `${FILES[Math.floor(Math.random()*8)]}${Math.floor(Math.random()*8)+1}`; }
 
 $$('#challengeTabs button').forEach(button => button.addEventListener("click", () => setChallengeMode(button.dataset.mode)));
-$("#nextChallenge").addEventListener("click", () => { const available = unlockedPuzzles(); const current = available.findIndex(item => item.index === puzzleIndex); puzzleIndex = available[(current + 1) % available.length].index; resetChallenge(); });
+$("#nextChallenge").addEventListener("click", () => { const available = unlockedPuzzles(); const current = available.findIndex(item => item.index === puzzleIndex); if (challengeMode === "puzzles") {
+    const review = [...reviewQueue].find(i => i !== puzzleIndex && available.some(item => item.index === i));
+    puzzleIndex = review ?? available[(current + 1) % available.length].index;
+    reviewQueue.delete(puzzleIndex);
+  }
+  resetChallenge(); });
 
 async function startApp() {
   loadPreferences(); loadProgress(); updateSoundButton(); renderPlay(); renderLessons(); renderOpenings(); renderChallenge();

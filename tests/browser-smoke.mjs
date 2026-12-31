@@ -75,6 +75,53 @@ try {
   await selected.click();
   assert.match(await page.locator('#playBoard [data-index="52"]').getAttribute("aria-label"), /selected/);
   assert.match(await page.locator('#playBoard [data-index="36"]').getAttribute("aria-label"), /legal destination/);
+  assert.equal(await page.locator("#playBoard [role=row]").count(),8);
+  await page.locator("#soundToggle").click();
+  assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
+  await page.reload({waitUntil:"networkidle"});
+  assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
+  await page.locator(".whit-coach-toggle").click();
+  const preview = page.locator("#whit-coach-toasty");
+  assert.ok(await preview.isDisabled());
+  await page.locator("#whit-reactions-enabled").check();
+  await preview.click();
+  assert.equal(await page.locator(".whit-toasty-active").count(),1);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".whit-toasty-active").count(),0);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.locator(".whit-coach-toggle").click();
+  await preview.click();
+  assert.equal(await page.locator(".whit-toasty-active").count(),0);
+  await page.keyboard.press("Escape");
+  const xp = () => page.evaluate(() => JSON.parse(localStorage.getItem("whutTheChessProgress")).xp);
+  const startXP = await xp();
+  for (const view of ["play","learn","openings","challenges"]) {
+    await page.locator(".nav-tab[data-view-target="+view+"]").click();
+    await page.setViewportSize({width:320,height:800});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), view+" fits 320px");
+    if (process.env.CHESS_SHOTS) await page.screenshot({path:"../"+view+".png",fullPage:true});
+    if (view === "learn") {
+      const complete = page.locator("#completeLesson");
+      assert.ok(await complete.isDisabled());
+      await page.locator("#lessonChoices button").first().click();
+      assert.ok(await complete.isDisabled());
+      await page.locator("#lessonChoices button").nth(1).click();
+      await complete.click();
+      assert.equal(await xp(),startXP+20);
+      await page.locator("#lessonChoices button").nth(1).click();
+      assert.ok(await complete.isDisabled());
+    }
+  }
+  const square = i => page.locator('#challengeBoard [data-index="'+i+'"]');
+  await square(61).focus();
+  await page.keyboard.press("Enter");
+  for (let i=0;i<7;i++) await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  assert.equal(await xp(), startXP+50);
+  await page.locator('[data-puzzle="0"]').click();
+  await square(61).click();
+  await square(5).click();
+  assert.equal(await xp(), startXP+50, "review does not award duplicate XP");
   assert.deepEqual(errors,[],"no browser runtime exceptions");
   console.log((channel || engine.name())+" mobile smoke test passed.");
 } finally {await browser?.close(); }
