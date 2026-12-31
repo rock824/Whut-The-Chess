@@ -1,4 +1,5 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
+import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
 import { expandedStrategies } from "./strategy-data.js";
 
@@ -134,7 +135,7 @@ const state = {
   sessionScore: 0, soundEnabled: true, skills: {}, player: null, updatedAt: null
 };
 
-const preferences = { theme: "light", pieceTheme: "whit", difficulty: "knight" };
+const preferences = { volume: 65, spokenCheers: false, theme: "light", pieceTheme: "whit", difficulty: "knight" };
 const LETTER_PIECES = { K:"K", Q:"Q", R:"R", B:"B", N:"N", P:"P", k:"K", q:"Q", r:"R", b:"B", n:"N", p:"P" };
 
 function loadPreferences() {
@@ -146,6 +147,11 @@ function loadPreferences() {
 }
 
 function applyPreferences() {
+  if (!Number.isFinite(preferences.volume)) preferences.volume = 65;
+  preferences.volume = Math.max(0, Math.min(100, preferences.volume));
+  $("#effectsVolume").value = preferences.volume;
+  $("#spokenCheers").checked = preferences.spokenCheers === true;
+  updateMix();
   document.documentElement.dataset.theme = preferences.theme;
   document.documentElement.dataset.pieceTheme = preferences.pieceTheme;
   const themeButton = $("#themeToggle");
@@ -376,6 +382,7 @@ function showToast(message) {
 }
 
 function celebrate() {
+  cheerSound();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const colors = ["#7258e8", "#ff6b6b", "#ffc947", "#48c9a6", "#5c9df5"];
   const cheers = ["YAY!", "AWESOME!", "YOU DID IT!", "HOORAY!", "NICE MOVE!"];
@@ -387,36 +394,52 @@ function celebrate() {
     bit.style.setProperty("--drift", `${Math.random() * 220 - 110}px`); bit.style.animationDelay = `${Math.random() * .35}s`;
     wrap.append(bit);
   }
-  cheerSound();
   setTimeout(() => wrap.innerHTML = "", 2200);
 }
 
-function cheerSound() {
-  if (!state.soundEnabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-  const cheer = new SpeechSynthesisUtterance("Yay! Yay! We did it!");
-  cheer.pitch = 1.55; cheer.rate = 1.22; cheer.volume = .75;
-  window.speechSynthesis.speak(cheer);
+function volume() {
+  return state.soundEnabled ? preferences.volume / 100 : 0;
 }
 
-let audioContext;
-function sound(kind = "move") {
-  if (!state.soundEnabled) return;
-  try {
-    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
-    const osc = audioContext.createOscillator(), gain = audioContext.createGain();
-    const frequencies = { move: 310, check: 480, capture: 180, success: 620, error: 120 };
-    osc.type = kind === "capture" ? "triangle" : "sine";
-    osc.frequency.setValueAtTime(frequencies[kind], audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(frequencies[kind] * (kind === "success" ? 1.5 : .72), audioContext.currentTime + .1);
-    gain.gain.setValueAtTime(0, audioContext.currentTime);
-    gain.gain.linearRampToValueAtTime(.05, audioContext.currentTime + .006);
-    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .13);
-    osc.connect(gain).connect(audioContext.destination); osc.start(); osc.stop(audioContext.currentTime + .14);
-  } catch { /* audio is optional */ }
+let speaking = false;
+function updateMix() {
+  setLevel(volume());
+  $("#volumeLabel").textContent = preferences.volume + "%";
+  $("#previewSound").disabled = !volume();
+  if (speaking && (!volume() || !preferences.spokenCheers)) window.speechSynthesis?.cancel();
 }
+
+function cheerSound() {
+  if (!volume() || !preferences.spokenCheers || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  try {
+    const voice = speechSynthesis.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
+    if (!voice || speechSynthesis.speaking || speechSynthesis.pending) return;
+    const cheer = new SpeechSynthesisUtterance("Way to go!");
+    cheer.voice = voice;
+    cheer.volume = volume() * .7;
+    cheer.onend = cheer.onerror = () => { speaking = false; };
+    speechSynthesis.speak(cheer);
+    speaking = true;
+  } catch { /* Optional device speech may be disabled. */ }
+}
+
+function sound(kind = "move") {
+  playEffect(kind, volume());
+}
+$("#effectsVolume").oninput = event => {
+  preferences.volume = event.target.valueAsNumber;
+  updateMix();
+};
+$("#effectsVolume").onchange = savePreferences;
+$("#spokenCheers").onchange = event => {
+  preferences.spokenCheers = event.target.checked;
+  savePreferences();
+  cheerSound();
+};
+$("#previewSound").onclick = () => sound("capture");
 
 function updateSoundButton() {
+  updateMix();
   const button = $("#soundToggle");
   button.textContent = state.soundEnabled ? "🔊 Sound on" : "🔇 Sound off";
   button.setAttribute("aria-pressed", String(state.soundEnabled));
@@ -596,7 +619,7 @@ $("#signoutButton").addEventListener("click", async () => {
     showToast("Could not confirm server sign-out.");
   }
 });
-$("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.soundEnabled; saveProgress(); updateSoundButton(); if (state.soundEnabled) sound("success"); else window.speechSynthesis?.cancel(); });
+$("#soundToggle").addEventListener("click", () => { state.soundEnabled = !state.soundEnabled; saveProgress(); updateSoundButton(); if (state.soundEnabled) sound("success");  });
 
 function renderBoard(element, board, options = {}) {
   const { selected = null, legal = [], hint = [], lastMove = null, onClick = null, target = null, labels = true } = options;
@@ -759,7 +782,7 @@ function playClick(index) {
   }
   if (piece && colorOf(piece) === "w") {
     playSelected = index; playLegal = playGame.moves(index); playHint = [];
-    coachForSelection(piece, new Set(playLegal.map(m => m.to)).size); sound("move"); renderPlay();
+    coachForSelection(piece, new Set(playLegal.map(m => m.to)).size); sound("select"); renderPlay();
   } else { playSelected = null; playLegal = []; renderPlay(); }
 }
 
@@ -773,7 +796,7 @@ function makePlayerMove(move) {
   if (captured) { whitCaptureStreak += 1; whitReact(whitCaptureStreak === 3 ? "captureStreak" : "capture"); }
   else whitCaptureStreak = 0;
   if (moved.promotion) whitReact("promotion");
-  sound(captured ? "capture" : "move");
+  sound(moved.promotion ? "promote" : moved.castle ? "castle" : captured ? "capture" : "move");
   moveStory.push({ side: "You", text: prettyMove(moved) });
   const creditKey = playGame.history.length + ":" + moveCode(moved);
   if (gameXP < 20 && !creditedMoves.has(creditKey)) {
@@ -798,7 +821,7 @@ function botMove() {
   if (move) {
     playGame.move(move.from, move.to, move.promotion); moveStory.push({ side: "Whit", text: prettyMove(move) });
     if (move.captured) whitCaptureStreak = 0;
-    sound(playGame.inCheck() ? "check" : move.captured ? "capture" : "move");
+    sound(playGame.inCheck() ? "check" : move.promotion ? "promote" : move.castle ? "castle" : move.captured ? "capture" : "move");
   }
   botThinking = false;
   const status = playGame.status();
@@ -1184,7 +1207,7 @@ function puzzleClick(index) {
       puzzleSelected = null; puzzleLegal = []; renderChallenge(); return;
     }
   }
-  if (piece && colorOf(piece) === "w") { puzzleSelected = index; puzzleLegal = puzzleGame.moves(index); sound("move"); renderChallenge(); }
+  if (piece && colorOf(piece) === "w") { puzzleSelected = index; puzzleLegal = puzzleGame.moves(index); sound("select"); renderChallenge(); }
 }
 
 function generateQuest() {

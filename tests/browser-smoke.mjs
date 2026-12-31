@@ -102,9 +102,18 @@ try {
   assert.match(await page.locator('#playBoard [data-index="52"]').getAttribute("aria-label"), /selected/);
   assert.match(await page.locator('#playBoard [data-index="36"]').getAttribute("aria-label"), /legal destination/);
   assert.equal(await page.locator("#playBoard [role=row]").count(),8);
+  await page.locator(".sound-settings summary").click();
+  assert.equal(await page.locator("#spokenCheers").isChecked(),false);
+  await page.locator("#effectsVolume").focus();
+  await page.keyboard.press("Home");
+  assert.ok(await page.locator("#previewSound").isDisabled());
+  await page.keyboard.press("ArrowRight");
+  await page.locator("#previewSound").click();
   await page.locator("#soundToggle").click();
+  assert.ok(await page.locator("#previewSound").isDisabled());
   assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
   await page.reload({waitUntil:"networkidle"});
+  assert.equal(await page.locator("#effectsVolume").inputValue(),"5");
   assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
   await page.locator(".whit-coach-toggle").click();
   const preview = page.locator("#whit-coach-toasty");
@@ -285,7 +294,7 @@ try {
       const requests = await (await caches.open(keys[0])).keys();
       return requests.map(r => r.url).sort();
     });
-    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","practice.js",
+    assert.deepEqual(cached, ["index.html","styles.css","config.js","app.js","engine.js","effects.js","practice.js",
       "strategy-data.js","coach-whit.js","whit-knight.svg","manifest.webmanifest","knight-192.png","knight-512.png"]
       .map(file => url + file).sort());
     await page.context().setOffline(true);

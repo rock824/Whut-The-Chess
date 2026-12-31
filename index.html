@@ -154,6 +154,12 @@
                 <option value="letters">Chess letters</option>
               </select>
             </label>
+            <details class="sound-settings">
+              <summary>Sound settings</summary>
+              <label>Volume <input type="range" id="effectsVolume" min="0" max="100" step="5"><output for="effectsVolume" id="volumeLabel"></output></label>
+              <label><input type="checkbox" id="spokenCheers"> Spoken cheers with a device voice</label>
+              <button type="button" class="action" id="previewSound">Preview capture</button>
+            </details>
           </div>
         </div>
 
