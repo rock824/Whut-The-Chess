@@ -576,7 +576,8 @@ function renderPlay() {
   if (status.over) { turnLabel.textContent = status.type === "checkmate" ? (status.winner === "w" ? "You won!" : "Coach wins") : "Draw game"; turnDot.style.background = "#ff6b6b"; }
   else if (botThinking) { turnLabel.textContent = "Coach is thinking…"; turnDot.style.background = "#ffc947"; }
   else { turnLabel.textContent = playGame.turn === "w" ? (status.type === "check" ? "Your king is in check!" : "Your turn") : "Coach's turn"; turnDot.style.background = playGame.turn === "w" ? "#48c9a6" : "#ffc947"; }
-  $("#undoButton").disabled = botThinking || playGame.history.length === 0;
+  $("#undoButton").disabled = playGame.history.length === 0;
+  $("#reviewButton").disabled = botThinking || !playGame.history.length;
   renderMoveLog(); updateMissions();
   const last = playGame.lastMove;
   if (last) announceChessStatus(`${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} from ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}${last.promotion ? ", promoted to " + pieceName(last.promotion) : ""}. ${turnLabel.textContent}`);
@@ -710,6 +711,35 @@ function updateMissions() {
   if (done === 3 && !missionAwarded) { missionAwarded = true; awardXP(30, "Opening mission complete"); celebrate(); }
 }
 
+// Review reads the game's snapshots, independently of the clearable text log.
+const reviewStep = $("#reviewStep");
+function showPosition(step) {
+  const count = playGame.history.length;
+  const index = Math.max(0, Math.min(step, count));
+  const position = playGame.history[index] ?? playGame;
+  const move = position.lastMove;
+  renderBoard($("#reviewBoard"), position.board, { lastMove: move });
+  reviewStep.value = index;
+  $("#reviewPrev").disabled = index === 0;
+  $("#reviewNext").disabled = index === count;
+  const description = move
+    ? `${colorOf(move.piece) === "w" ? "White" : "Black"} ${pieceName(move.piece)} from ${indexToSquare(move.from)} ${move.captured ? "captures on" : "to"} ${indexToSquare(move.to)}${move.promotion ? ", promoted to " + pieceName(move.promotion) : ""}${move.castle ? ", castling" : ""}`
+    : "Starting position";
+  const label = `${index} of ${count} · ${description}`;
+  reviewStep.setAttribute("aria-valuetext", label);
+  $("#reviewStatus").textContent = label;
+}
+$("#reviewButton").onclick = () => {
+  reviewStep.max = playGame.history.length;
+  showPosition(playGame.history.length);
+  $("#reviewDialog").showModal();
+  reviewStep.focus();
+};
+reviewStep.oninput = () => showPosition(reviewStep.valueAsNumber);
+$("#reviewPrev").onclick = () => showPosition(reviewStep.valueAsNumber - 1);
+$("#reviewNext").onclick = () => showPosition(reviewStep.valueAsNumber + 1);
+$("#reviewClose").onclick = () => $("#reviewDialog").close();
+
 function renderMoveLog() {
   const log = $("#moveLog");
   if (!moveStory.length) { log.innerHTML = '<p class="empty-log">Your moves will appear here.</p>'; return; }
@@ -742,7 +772,13 @@ $("#hintButton").addEventListener("click", () => {
 });
 
 $("#undoButton").addEventListener("click", () => {
-  if (botThinking) return;
+  if (botThinking) {
+    matchGeneration += 1;
+    clearTimeout(botTimer);
+    botTimer = null;
+    botThinking = false;
+  }
+  document.dispatchEvent(new Event("whit:cancel"));
   if (playGame.undo()) { let undone = 1; if (playGame.turn === "b" && playGame.history.length && playGame.undo()) undone += 1; whitCaptureStreak = 0; moveStory.splice(-undone);
     Object.assign(missions, { center: false, develop: false, castle: false });
     for (const { lastMove } of [...playGame.history, playGame]) {

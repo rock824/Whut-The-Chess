@@ -136,12 +136,35 @@ try {
   await play(60,62);
   assert.equal(await page.locator("#missionProgress").innerText(),"3 / 3");
   const earned = await xp();
+  const livePosition = () => page.locator("#playBoard .square").evaluateAll(squares =>
+    squares.map(el => el.getAttribute("aria-label")));
+  const beforeReview = await livePosition();
+  await page.locator("#reviewButton").click();
+  assert.match(await page.locator("#reviewStatus").innerText(), /8 of 8/);
+  await page.keyboard.press("ArrowLeft");
+  assert.match(await page.locator("#reviewStatus").innerText(), /castling/);
+  await page.keyboard.press("Home");
+  assert.match(await page.locator("#reviewStatus").innerText(), /Starting position/);
+  await page.locator("#reviewNext").click();
+  assert.match(await page.locator("#reviewStatus").innerText(), /e2 to e4/);
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await livePosition(),beforeReview);
+  assert.equal(await xp(),earned);
   assert.equal(earned,startXP+84);
   await page.locator("#undoButton").click();
   assert.equal(await page.locator("#missionProgress").innerText(),"2 / 3");
   await play(60,62);
   assert.equal(await xp(),earned,"undo and replay cannot duplicate mission or move XP");
   await page.locator("#newGameButton").click();
+  await page.evaluate(() => {
+    document.querySelector('#playBoard [data-index="52"]').click();
+    document.querySelector('#playBoard [data-index="36"]').click();
+    document.querySelector("#undoButton").click();
+  });
+  await page.waitForTimeout(650);
+  assert.equal(await page.locator("#moveLog .move-number").count(),0);
+  assert.ok(await page.locator("#reviewButton").isDisabled());
+  assert.match(await page.locator('#playBoard [data-index="52"]').getAttribute("aria-label"), /white pawn/);
   await play(55,39);
   await play(39,31);
   await play(31,23);
@@ -158,7 +181,7 @@ try {
   assert.match(await pawn.getAttribute("aria-label"),/white pawn/);
   await corner.click();
   await page.getByRole("button",{name:"Knight",exact:true}).click();
-  await page.waitForFunction(() => !document.querySelector("#undoButton").disabled);
+  await page.waitForFunction(() => !document.querySelector("#reviewButton").disabled, null, {timeout:5000});
   assert.match(await corner.getAttribute("aria-label"),/white knight/);
   assert.match(await page.locator("#moveLog").innerText(),/= knight/);
   await page.locator("#undoButton").click();

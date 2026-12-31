@@ -31,6 +31,18 @@
     </div>
   </header>
 
+  <dialog id="reviewDialog" class="match-dialog" aria-labelledby="reviewTitle">
+    <span class="eyebrow">MOVE STORY</span>
+    <h2 id="reviewTitle">Review this game</h2>
+    <div id="reviewBoard" class="board" role="grid" aria-label="Position in review"></div>
+    <p id="reviewStatus" role="status"></p>
+    <input id="reviewStep" type="range" min="0" step="1" aria-label="Position in game">
+    <div class="review-controls">
+      <button class="action" id="reviewPrev">← Back</button>
+      <button class="action" id="reviewNext">Next →</button>
+    </div>
+    <button class="action primary wide" id="reviewClose">Return to game</button>
+  </dialog>
   <dialog id="promotion" class="match-dialog" aria-labelledby="promotionTitle" aria-describedby="promotionAdvice">
     <span class="eyebrow">PAWN PROMOTION</span>
     <h2 id="promotionTitle">Choose a piece</h2>
@@ -103,6 +115,7 @@
           </div>
           <div class="move-log-wrap">
             <div class="section-label"><span>MOVE STORY</span><button id="clearLog" title="Clear move story">Clear</button></div>
+            <button class="action wide" id="reviewButton" disabled>Review moves</button>
             <div class="move-log" id="moveLog"><p class="empty-log">Your moves will appear here.</p></div>
           </div>
           <div class="tip-card"><span>⭐</span><p><strong>Remember:</strong> A good opening develops pieces, controls the center, and protects the king.</p></div>
