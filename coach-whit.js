@@ -11,13 +11,17 @@ const coach = document.createElement("aside");
 coach.className = "whit-coach";
 coach.setAttribute("aria-label", "Coach Whit");
 coach.id = "whit-coach-panel";
-coach.innerHTML = `<div class="whit-coach-avatar" aria-hidden="true">♞</div><div class="whit-coach-copy"><strong>Coach Whit</strong><p id="whit-coach-tip">Ready to level up? Let's play smart chess!</p><div class="whit-coach-actions"><button type="button" id="whit-coach-hint">Coach tip</button><button type="button" id="whit-coach-toasty">Toasty! 🎉</button></div></div>`;
+coach.innerHTML = `<div class="whit-coach-avatar" aria-hidden="true">♞</div><div class="whit-coach-copy"><strong>Coach Whit</strong><p id="whit-coach-tip">Ready to level up? Let's play smart chess!</p><div class="whit-coach-actions"><button type="button" id="whit-coach-hint">Coach tip</button><button type="button" id="whit-coach-toasty">Toasty! 🎉</button><label class="whit-reactions-setting"><input type="checkbox" id="whit-reactions-enabled" checked> Cinematic reactions</label></div></div>`;
+const reactionPreferenceKey = "whitChessCinematicReactions";
+let cinematicReactionsEnabled = true;
+try { cinematicReactionsEnabled = localStorage.getItem(reactionPreferenceKey) !== "off"; } catch {}
 const sparta = document.createElement("div");
 sparta.className = "whit-sparta";
 sparta.setAttribute("aria-hidden","true");
 sparta.innerHTML = '<div class="whit-sparta-stage"><div class="whit-sparta-coach"><span class="whit-sparta-coach-body">🦵</span></div><span class="whit-sparta-piece">♚</span><div class="whit-sparta-hole"></div><strong class="whit-sparta-quote">THIS IS SPARTA!</strong></div>';
 let spartaTimer;
 function showSparta() {
+  if (!cinematicReactionsEnabled) return;
   clearTimeout(spartaTimer);
   sparta.classList.remove("whit-sparta-active");
   void sparta.offsetWidth;
@@ -44,6 +48,16 @@ coachToggle.addEventListener("click", () => {
   coachToggle.textContent = coach.hidden ? "♞ Coach Whit" : "× Hide coach";
 });
 document.body.append(coachToggle, coach, overlay, sparta);
+const reactionSetting = document.getElementById("whit-reactions-enabled");
+reactionSetting.checked = cinematicReactionsEnabled;
+reactionSetting.addEventListener("change", () => {
+  cinematicReactionsEnabled = reactionSetting.checked;
+  try { localStorage.setItem(reactionPreferenceKey, cinematicReactionsEnabled ? "on" : "off"); } catch {}
+  if (!cinematicReactionsEnabled) {
+    overlay.classList.remove("whit-toasty-active", "whit-shark");
+    sparta.classList.remove("whit-sparta-active");
+  }
+});
 document.getElementById("whit-coach-hint").addEventListener("click", () => {
   const tip = document.getElementById("whit-coach-tip");
   tip.textContent = tips[Math.floor(Math.random() * tips.length)];
@@ -51,6 +65,7 @@ document.getElementById("whit-coach-hint").addEventListener("click", () => {
 });
 let toastyTimer;
 function showToasty() {
+  if (!cinematicReactionsEnabled) return;
   clearTimeout(toastyTimer);
   overlay.classList.remove("whit-toasty-active");
   void overlay.offsetWidth;
@@ -79,7 +94,7 @@ let lastReactionAt = 0;
 let reactionTimer;
 function showWhitReaction(type, force = false) {
   const options = whitReactions[type];
-  if (!options || (!force && Date.now() - lastReactionAt < 8000)) return;
+  if (!options || (!force && type !== "captureStreak" && Date.now() - lastReactionAt < 8000)) return;
   lastReactionAt = Date.now();
   const pick = options[Math.floor(Math.random() * options.length)];
   document.getElementById("whit-coach-tip").textContent = pick.symbol + " " + pick.line;
@@ -91,8 +106,8 @@ function showWhitReaction(type, force = false) {
   coach.classList.remove("whit-coach-celebrate");
   void coach.offsetWidth;
   coach.classList.add("whit-coach-celebrate");
-  if (pick.effect === "sparta") showSparta();
-  if (pick.effect === "shark") {
+  if (pick.effect === "sparta" && cinematicReactionsEnabled) showSparta();
+  if (pick.effect === "shark" && cinematicReactionsEnabled) {
     overlay.querySelector(".whit-toasty-placeholder").textContent = "😱";
     overlay.querySelector(".whit-toasty-caption").textContent = "🦈";
     overlay.classList.add("whit-shark");
