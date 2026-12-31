@@ -40,7 +40,9 @@
             <div class="turn-pill"><span id="turnDot"></span><strong id="turnLabel">Your turn</strong></div>
           </div>
           <div class="board-shell">
-            <div class="board" id="playBoard" role="grid" aria-label="Chess board"></div>
+            <p class="sr-only" id="chessBoardInstructions">Use arrow keys to explore squares, Home or End for rank edges, and Enter or Space to select a piece or destination.</p>
+            <div class="board" id="playBoard" role="grid" aria-label="Chess board" aria-describedby="chessBoardInstructions"></div>
+            <p class="sr-only" id="chessStatusAnnouncement" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
           <div class="game-actions">
             <button class="action primary" id="hintButton">💡 Show a hint</button>
