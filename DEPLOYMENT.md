@@ -30,8 +30,8 @@ kubectl apply -f k8s/base/namespace.yaml
 
 POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 SESSION_SECRET="$(openssl rand -hex 48)"
-read -rsp "Choose the private family invitation code: " REGISTRATION_CODE
-echo
+REGISTRATION_CODE="$(openssl rand -hex 12)"
+echo "Invitation code to share with players: $REGISTRATION_CODE"
 
 kubectl -n whit-chess create secret generic whit-chess-secrets \
   --from-literal=postgres-password="$POSTGRES_PASSWORD" \
@@ -132,6 +132,16 @@ The CronJob runs at 03:17 daily and retains 30 days of compressed PostgreSQL dum
 ## 8. First player
 
 Open the profile button in the game, choose **Create an invited player**, and enter the private invitation code created in step 3. Returning players need only their username and six-digit PIN.
+
+## Sign-in limits
+
+Limits live in the `rate_limits` table, so both replicas share them and restarts keep them. The values are at the top of `backend/app/rate_limit.py`.
+
+A player who gets locked out can reset their PIN by email or wait up to an hour. To clear every limit at once:
+
+```bash
+kubectl -n whit-chess exec statefulset/postgres -- psql -U whit_chess -d whit_chess -c "DELETE FROM rate_limits"
+```
 
 ## Troubleshooting
 
