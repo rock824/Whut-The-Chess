@@ -14,6 +14,12 @@ try {
   console.log("Browser smoke: loading game");
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
+  // Scope the daily puzzle clock to this page. A browser-wide clock can
+  // stall in Edge after a download opens a browser-managed document.
+  await page.addInitScript(() => {
+    const now = Date.now;
+    Date.now = () => sessionStorage.testDay ? Number(sessionStorage.testDay) * 86400000 : now();
+  });
   await page.goto(url,{waitUntil:"networkidle"});
   assert.equal(await page.locator("#playBoard .square").count(),64);
   console.log("Browser smoke: board loaded");
@@ -249,7 +255,7 @@ try {
   assert.equal(strategies.lines,44);
   console.log("Strategy Lab",strategies);
   // Keep this test independent of the runner's time zone and the live calendar.
-  await page.clock.setFixedTime(new Date(21000 * 86400000));
+  await page.evaluate(() => { sessionStorage.testDay = "21000"; });
   const challenges = page.locator('.nav-tab[data-view-target="challenges"]');
   await challenges.click();
   await page.locator('[data-puzzle="0"]').click();
@@ -283,7 +289,7 @@ try {
   await page.locator("#badgeCount").click();
   assert.ok(await page.locator("#badgeList .earned").count() >= 2);
   if (process.env.CHESS_SHOTS) await page.screenshot({path:"../practice.png",fullPage:true});
-  await page.clock.setFixedTime(new Date(21001 * 86400000));
+  await page.evaluate(() => { sessionStorage.testDay = "21001"; });
   await challenges.click();
   assert.match(await page.locator("#reviewCount").innerText(),/1 puzzle to review/);
   assert.match(await page.locator("#dailyStart").innerText(),/15 XP/);
