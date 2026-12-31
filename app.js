@@ -656,7 +656,7 @@ function updateMissions() {
 function renderMoveLog() {
   const log = $("#moveLog");
   if (!moveStory.length) { log.innerHTML = '<p class="empty-log">Your moves will appear here.</p>'; return; }
-  log.innerHTML = moveStory.map((move, i) => `<span><b class="move-number">${i + 1}.</b> ${move.text}</span>`).join("");
+  log.innerHTML = moveStory.map((move, i) => `<span><b class="move-number">${Math.floor(i / 2) + 1}${i % 2 ? "…" : "."}</b> ${move.text}</span>`).join("");
   log.scrollTop = log.scrollHeight;
 }
 
