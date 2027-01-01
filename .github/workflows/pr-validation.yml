@@ -50,6 +50,14 @@ jobs:
           python-version: "3.13"
       - name: Install dependencies
         run: pip install -r backend/requirements-dev.txt
+      - name: Check namespace isolation, immutable images and monitoring rules
+        run: |
+          python tests/staging.py
+          mkdir -p dist
+          for ns in whit-chess whit-chess-staging; do
+            python ops/monitoring.py rules "$ns" > "dist/$ns.yml"
+            docker run --rm -v "$PWD/dist:/rules:ro" --entrypoint /bin/promtool prom/prometheus:v3.5.0 check rules "/rules/$ns.yml"
+          done
       - name: Run API tests
         working-directory: backend
         env:
@@ -63,6 +71,8 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci --no-audit --no-fund
+      - name: Test private Arcade preview and offline scope
+        run: node tests/preview.mjs
       - name: Build a disposable API image and install the test inbox
         run: |
           pip install aiosmtpd==1.4.6

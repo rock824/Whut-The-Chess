@@ -4,6 +4,8 @@
 
 ## Release evidence
 
+Use the [private rehearsal guide](STAGING.md) for the separate namespace, preview, digest selection, backup check and monitoring files.
+
 - Record the approved PR SHA, the actual tested checkout, CI run URLs and artifact checksum. Require both workflows on the final change. Actions may test a temporary merge commit. Rebuild and recheck if the release tree changes.
 - Verify the archive checksum, extract into a clean directory and use only the candidate frontend files. Keep DNS and Pages custom-domain settings separate. Never include private artwork, environment files, user data or Kubernetes secrets. The standalone HTML is for offline play.
 - Stage the frontend and API together on isolated HTTPS origins. Set config.js, ALLOWED_ORIGINS, APP_BASE_URL and the API cookie domain to staging values before refreshing offline assets. Use a separate PostgreSQL database, invite and signing secrets, and controlled mail recipients. Confirm no production API calls. Never run the test suite against a real database.
