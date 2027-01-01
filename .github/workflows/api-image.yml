@@ -23,10 +23,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select release tags
+        id: release
+        run: |
+          image=ghcr.io/rock824/whut-the-chess-api
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "tags=$image:latest,$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags=$image:rc-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/build-push-action@v6
+        id: image
         with:
           context: ./backend
           push: true
-          tags: |
-            ghcr.io/rock824/whut-the-chess-api:latest
-            ghcr.io/rock824/whut-the-chess-api:${{ github.sha }}
+          tags: ${{ steps.release.outputs.tags }}
+      - name: Record the registry digest
+        run: echo 'ghcr.io/rock824/whut-the-chess-api@${{ steps.image.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
