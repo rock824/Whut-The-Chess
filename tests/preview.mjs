@@ -6,6 +6,7 @@ import {mkdtempSync,readFileSync,unlinkSync,rmdirSync,mkdirSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {once} from "node:events";
+import {pathToFileURL} from "node:url";
 import {createHash,X509Certificate} from "node:crypto";
 import assert from "node:assert/strict";
 
@@ -49,6 +50,23 @@ try {
   api.listen(18880,"127.0.0.1");await once(api,"listening");
   proxy.listen(18443,"127.0.0.1");await once(proxy,"listening");
   browser=await chromium.launch({channel:"chrome",args:["--ignore-certificate-errors-spki-list="+pin]});
+  const disk=await browser.newPage();
+  disk.setDefaultTimeout(10000);
+  const requests=[];
+  disk.on("request",req=>{if(/^https?:/.test(req.url())) requests.push(req.url())});
+  await disk.context().setOffline(true);
+  await disk.goto(pathToFileURL("ops/arcade.html").href);
+  assert.ok(await disk.locator("article img").evaluate(img=>img.naturalWidth>0),"Local knight artwork missing");
+  await disk.getByRole("link",{name:/Play chess/}).click();
+  assert.equal(disk.url(),pathToFileURL("index.html").href);
+  await disk.waitForSelector("#playBoard .square");
+  assert.equal(await disk.locator("#playBoard .square").count(),64);
+  await disk.click('#playBoard [data-index="52"]');
+  await disk.click('#playBoard [data-index="36"]');
+  await disk.waitForFunction(()=>document.querySelectorAll("#moveLog .move-number").length===2);
+  assert.deepEqual(requests,[]);
+  await disk.close();
+  console.log("Direct Arcade file, artwork, board and coach reply passed offline");
   const page=await browser.newPage({ignoreHTTPSErrors:true});
   page.setDefaultTimeout(10000);
   const errors=[];
@@ -61,6 +79,7 @@ try {
   for(const width of [390,1280]) {
     await page.setViewportSize({width,height:820});
     await page.goto(url);
+    assert.ok(await page.locator("article img").evaluate(img=>img.naturalWidth>0),"Hosted knight artwork missing");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:"dist/arcade-"+width+".png"});
   }

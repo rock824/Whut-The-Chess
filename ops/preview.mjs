@@ -9,7 +9,12 @@ import {pathToFileURL} from "node:url";
 const origin="https://127.0.0.1:18443";
 const mime={".js":"text/javascript",".html":"text/html",".css":"text/css",".webmanifest":"application/manifest+json",".png":"image/png",".svg":"image/svg+xml"};
 function assets() {
-  const files=new Map([["/",readFileSync("ops/arcade.html")]]);
+  // The double-clickable launcher sits under ops/ on disk. Only the
+  // HTTPS preview mounts the launcher at / and the game under /chess/.
+  const arcade=readFileSync("ops/arcade.html","utf8")
+    .replace('href="../index.html"', 'href="/chess/"')
+    .replace('src="../whit-knight.svg"', 'src="/chess/whit-knight.svg"');
+  const files=new Map([["/",arcade]]);
   const sw=readFileSync("sw.js","utf8");
   const hash=createHash("sha256");
   for(const file of JSON.parse(sw.match(/const assets = (\[[^;]+\]);/)[1])) {
