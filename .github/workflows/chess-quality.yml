@@ -1,0 +1,68 @@
+name: Chess quality gate
+on:
+  push:
+    branches:
+      - audit/whit-chess-release-hardening
+  pull_request:
+    paths:
+      - '**.js'
+      - '**.mjs'
+      - '**.css'
+      - '**.html'
+      - '**.webmanifest'
+      - '**.png'
+      - '**.svg'
+      - package-lock.json
+      - package.json
+      - '.github/workflows/chess-quality.yml'
+jobs:
+  edge:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Run Microsoft Edge on Windows
+        env:
+          CHESS_BROWSER: msedge
+        run: npm run test:browser
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: node --check app.js && node --check coach-whit.js && node --check engine.js
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run candidate
+        timeout-minutes: 5
+      - name: Audit layouts and accessibility
+        env:
+          CHESS_BROWSER: chromium
+        run: npm run audit:wvfs
+      - name: Retain the tested build and QA evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: whit-chess-${{ github.sha }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            dist/Whit-the-Chess-*.zip
+            dist/Whit-the-Chess-*.zip.sha256
+            dist/Whit-the-Chess-*.html
+            dist/audit/

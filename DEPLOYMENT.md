@@ -1,5 +1,7 @@
 # Whit the Chess? deployment
 
+For an existing installation, use the [release and rollback checklist](docs/PRODUCTION.md). The provisioning steps below describe a new installation. Do not regenerate existing credentials or apply the first-install procedure to a running site.
+
 The frontend is hosted by GitHub Pages at `chess.whitplex.com`. Player accounts and progress are served from the k3s cluster at `chess-api.whitplex.com`.
 
 ## 1. Commit and push
@@ -127,7 +129,7 @@ Create `/tank/backups/whit-the-chess` on the NFS server and update the server IP
 kubectl apply -f k8s/optional/postgres-backup-nfs.yaml
 ```
 
-The CronJob runs at 03:17 daily and retains 30 days of compressed PostgreSQL dumps.
+The optional CronJob runs at 03:17 UTC daily. The template includes PostgreSQL and DNS access for its labeled pods. It writes a temporary custom-format archive, reads it with pg_restore, then renames it and prunes matching .dump archives older than 30 days. Old .sql.gz files require separate retention review. Confirm the NFS share is writable with restricted permissions and independently monitor failures and backup freshness.
 
 ## 8. First player
 

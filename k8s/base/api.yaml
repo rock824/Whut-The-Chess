@@ -14,6 +14,7 @@ spec:
       labels:
         app: whit-chess-api
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -21,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/rock824/whut-the-chess-api:latest
+          image: ghcr.io/rock824/whut-the-chess-api@sha256:e2ec2c6a0c512b20d90d76f5e0c640e40659349c2b4375f1a94b074147bfe1f7
           imagePullPolicy: Always
           ports:
             - name: http
@@ -96,11 +97,13 @@ spec:
               path: /health
               port: http
             initialDelaySeconds: 5
+            timeoutSeconds: 3
             periodSeconds: 5
           livenessProbe:
-            httpGet:
-              path: /health
+            # Readiness handles database outages. Keep the API process alive.
+            tcpSocket:
               port: http
+            timeoutSeconds: 2
             initialDelaySeconds: 20
             periodSeconds: 15
       volumes:

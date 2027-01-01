@@ -5,3 +5,12 @@ __pycache__/
 .env
 k8s/secret.yaml
 k8s/email-secret.yaml
+k8s/optional/postgres-backup-nfs.yaml
+*.dump
+*.sql.gz
+
+node_modules/
+private/
+playwright-report/
+test-results/
+dist/

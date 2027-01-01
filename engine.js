@@ -35,6 +35,14 @@ export class ChessGame {
 
   loadFEN(fen) {
     const [placement, turn = "w", castling = "-", ep = "-", half = "0", full = "1"] = fen.split(" ");
+    const ranks = placement.split("/");
+    if (ranks.length !== 8 || ranks.some(rank => !/^[1-8prnbqk]+$/i.test(rank) ||
+        [...rank].reduce((n, c) => n + (Number(c) || 1), 0) !== 8) ||
+        placement.split("K").length !== 2 || placement.split("k").length !== 2 ||
+        !/^[wb]$/.test(turn) || !/^(-|K?Q?k?q?)$/.test(castling) ||
+        !/^(-|[a-h][36])$/.test(ep) || !/^\d+$/.test(half) || !/^[1-9]\d*$/.test(full)) {
+      throw new Error("Invalid FEN");
+    }
     this.board = [];
     placement.split("/").forEach(row => {
       for (const char of row) {
@@ -81,7 +89,8 @@ export class ChessGame {
 
   undo() {
     if (!this.history.length) return false;
-    this.restore(this.history.pop());
+    const { positionKey, ...previous } = this.history.pop();
+    this.restore(previous);
     return true;
   }
 
@@ -93,7 +102,13 @@ export class ChessGame {
       for (const move of this.pseudoMoves(i)) {
         const next = this.clone();
         next.applyUnchecked(move);
-        if (!next.inCheck(this.turn)) all.push(move);
+        if (next.inCheck(this.turn)) continue;
+        // All four promotions occupy the same square and leave our king equally safe.
+        if (move.promotion) {
+          for (const promotion of this.turn === "w" ? "QRBN" : "qrbn") {
+            all.push({ ...move, promotion });
+          }
+        } else all.push(move);
       }
     }
     return all;
@@ -144,7 +159,7 @@ export class ChessGame {
         const target = this.board[to];
         if (target && colorOf(target) !== color) {
           result.push({ from, to, piece, captured: target, promotion: r === promotionRow ? (color === "w" ? "Q" : "q") : null });
-        } else if (to === this.ep) {
+        } else if (!target && to === this.ep && this.board[to - dir*8] === (color === "w" ? "p" : "P")) {
           result.push({ from, to, piece, captured: color === "w" ? "p" : "P", enPassant: true });
         }
       });
@@ -162,11 +177,11 @@ export class ChessGame {
       if (!this.inCheck(color)) {
         const kingSide = color === "w" ? "K" : "k";
         const queenSide = color === "w" ? "Q" : "q";
-        if (this.castling.includes(kingSide) && !this.board[from + 1] && !this.board[from + 2] &&
+        if (from === (color === "w" ? 60 : 4) && this.board[from+3] === (color === "w" ? "R" : "r") && this.castling.includes(kingSide) && !this.board[from + 1] && !this.board[from + 2] &&
             !this.isAttacked(from + 1, enemy) && !this.isAttacked(from + 2, enemy)) {
           result.push({ from, to: from + 2, piece, captured: null, castle: "king" });
         }
-        if (this.castling.includes(queenSide) && !this.board[from - 1] && !this.board[from - 2] && !this.board[from - 3] &&
+        if (from === (color === "w" ? 60 : 4) && this.board[from-4] === (color === "w" ? "R" : "r") && this.castling.includes(queenSide) && !this.board[from - 1] && !this.board[from - 2] && !this.board[from - 3] &&
             !this.isAttacked(from - 1, enemy) && !this.isAttacked(from - 2, enemy)) {
           result.push({ from, to: from - 2, piece, captured: null, castle: "queen" });
         }
@@ -231,21 +246,54 @@ export class ChessGame {
   }
 
   move(from, to, promotion = null) {
+    if (![from, to].every(s => typeof s === "string" ? /^[a-h][1-8]$/.test(s) : Number.isInteger(s) && s >= 0 && s < 64)) return null;
     const fromIndex = typeof from === "string" ? squareToIndex(from) : from;
     const toIndex = typeof to === "string" ? squareToIndex(to) : to;
-    const legal = this.moves(fromIndex).find(m => m.to === toIndex);
+    if (promotion !== null && (typeof promotion !== "string" || !/^[qrbn]$/i.test(promotion))) return null;
+    const legal = this.moves(fromIndex).find(m => m.to === toIndex &&
+      (promotion === null || typeOf(m.promotion) === promotion.toLowerCase()));
     if (!legal) return null;
-    if (promotion) legal.promotion = this.turn === "w" ? promotion.toUpperCase() : promotion.toLowerCase();
-    this.history.push(this.snapshot());
+    this.history.push({ ...this.snapshot(), positionKey: this.repetitionKey() });
     this.applyUnchecked(legal);
     return legal;
   }
 
-  status() {
-    const legal = this.moves();
+  // The caller already generated a legal move. Keep previous positions for
+  // draw detection without rebuilding the list of legal moves at each branch.
+  preview(move, legal) {
+    const next = this.clone();
+    next.applyUnchecked(move);
+    if (next.halfmove > 0) {
+      next.history = this.history.concat({ ...this.snapshot(), positionKey: this.repetitionKey(legal) });
+    }
+    return next;
+  }
+
+  repetitionKey(legal) {
+    const ep = this.ep !== null && (legal ?? this.moves()).some(move => move.enPassant) ? this.ep : "-";
+    return this.board.map(piece => piece || ".").join("") + this.turn + this.castling + ep;
+  }
+
+  status(legal = this.moves()) {
     if (!legal.length && this.inCheck()) return { over: true, type: "checkmate", winner: this.turn === "w" ? "b" : "w" };
     if (!legal.length) return { over: true, type: "stalemate", winner: null };
-    if (this.halfmove >= 100) return { over: true, type: "draw", winner: null };
+    const draw = reason => ({ over: true, type: "draw", winner: null, reason });
+    if (this.halfmove >= 100) return draw("Fifty moves per side without a pawn move or capture.");
+    if (this.halfmove >= 8 && this.history.length >= 8) {
+      const key = this.repetitionKey(legal);
+      if (this.history.filter(entry => entry.positionKey === key).length >= 2)
+        return draw("The same position occurred three times.");
+    }
+    const material = this.board.filter(p => p && typeOf(p) !== "k");
+    if (!material.length || (material.length === 1 && /[bn]/i.test(material[0])))
+      return draw("There is not enough material to checkmate.");
+    if (material.every(p => typeOf(p) === "b")) {
+      const colors = new Set();
+      this.board.forEach((piece, i) => {
+        if (typeOf(piece) === "b") colors.add((Math.floor(i / 8) + i) % 2);
+      });
+      if (colors.size === 1) return draw("Only kings and bishops on the same color remain.");
+    }
     return { over: false, type: this.inCheck() ? "check" : "playing", winner: null };
   }
 }
@@ -270,17 +318,18 @@ export function evaluate(game) {
 export function bestMove(game, depth = 2) {
   const rootColor = game.turn;
   const search = (position, remaining, alpha, beta) => {
-    const status = position.status();
+    const legal = position.moves();
+    const status = position.status(legal);
     if (status.over) {
-      if (status.type === "checkmate") return status.winner === "w" ? 999999 : -999999;
+      if (status.type === "checkmate") return status.winner === "w" ? 999999 + remaining : -999999 - remaining;
       return 0;
     }
     if (remaining === 0) return evaluate(position);
-    const legal = position.moves().sort((a, b) => (b.captured ? VALUES[typeOf(b.captured)] : 0) - (a.captured ? VALUES[typeOf(a.captured)] : 0));
+    legal.sort((a, b) => (b.captured ? VALUES[typeOf(b.captured)] : 0) - (a.captured ? VALUES[typeOf(a.captured)] : 0));
     if (position.turn === "w") {
       let value = -Infinity;
       for (const move of legal) {
-        const next = position.clone(); next.applyUnchecked(move);
+        const next = position.preview(move, legal);
         value = Math.max(value, search(next, remaining - 1, alpha, beta));
         alpha = Math.max(alpha, value); if (alpha >= beta) break;
       }
@@ -288,20 +337,40 @@ export function bestMove(game, depth = 2) {
     }
     let value = Infinity;
     for (const move of legal) {
-      const next = position.clone(); next.applyUnchecked(move);
+      const next = position.preview(move, legal);
       value = Math.min(value, search(next, remaining - 1, alpha, beta));
       beta = Math.min(beta, value); if (alpha >= beta) break;
     }
     return value;
   };
   const legal = game.moves();
-  if (!legal.length) return null;
-  const scored = legal.map(move => {
-    const next = game.clone(); next.applyUnchecked(move);
-    return { move, score: search(next, Math.max(0, depth - 1), -Infinity, Infinity) };
-  });
-  scored.sort((a, b) => rootColor === "w" ? b.score - a.score : a.score - b.score);
-  return scored[0].move;
+  if (game.status(legal).over) return null;
+  let choice = null, bound = -Infinity;
+  const sign = rootColor === "w" ? 1 : -1;
+  for (const move of legal) {
+    const next = game.preview(move, legal);
+    const score = sign * search(next, Math.max(0, depth - 1),
+      sign === 1 ? bound : -Infinity, sign === -1 ? -bound : Infinity);
+    if (score > bound) { bound = score; choice = move; }
+  }
+  return choice;
+}
+
+export function coachMove(game, level, random = Math.random) {
+  const legal = game.moves();
+  if (game.status(legal).over) return null;
+  const pick = pool => pool[Math.floor(random() * pool.length)];
+  if (level === "pet") return pick(legal);
+  if (level === "pawnawan") {
+    const captures = legal.filter(move => move.captured);
+    return pick(captures.length && random() < .7 ? captures : legal);
+  }
+  if (level === "knight") {
+    const move = bestMove(game, 1);
+    const next = game.preview(move, legal);
+    return next.status().type === "checkmate" || random() < .72 ? move : pick(legal);
+  }
+  return bestMove(game, level === "jedi" ? 3 : 2);
 }
 
 export { START };

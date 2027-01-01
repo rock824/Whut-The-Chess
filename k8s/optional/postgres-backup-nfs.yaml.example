@@ -24,6 +24,51 @@ spec:
     requests:
       storage: 20Gi
 ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backup-egress
+  namespace: whit-chess
+spec:
+  podSelector:
+    matchLabels:
+      app: whit-chess-backup
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: whit-chess-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-backup
+  namespace: whit-chess
+spec:
+  podSelector:
+    matchLabels:
+      app: whit-chess-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: whit-chess-backup
+      ports:
+        - protocol: TCP
+          port: 5432
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -31,27 +76,51 @@ metadata:
   namespace: whit-chess
 spec:
   schedule: "17 3 * * *"
+  timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
       ttlSecondsAfterFinished: 86400
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
       template:
+        metadata:
+          labels:
+            app: whit-chess-backup
         spec:
-          restartPolicy: OnFailure
+          restartPolicy: Never
+          automountServiceAccountToken: false
           containers:
             - name: backup
               image: postgres:17-alpine
               command: ["sh", "-c"]
               args:
-                - pg_dump "$DATABASE_URL" | gzip > "/backups/whit-chess-$(date +%F-%H%M).sql.gz"; find /backups -type f -name 'whit-chess-*.sql.gz' -mtime +30 -delete
+                - |
+                  set -eu
+                  umask 077
+                  dir=/backups
+                  tmp=$(mktemp "$dir/.whit-chess.XXXXXX")
+                  trap 'rm -f "$tmp"' EXIT
+                  pg_dump --format=custom --no-acl --file="$tmp"
+                  pg_restore --exit-on-error --file=/dev/null "$tmp"
+                  mv "$tmp" "$dir/whit-chess-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  find "$dir" -type f -name 'whit-chess-*.dump' -mtime +30 -delete
               env:
-                - name: DATABASE_URL
+                - name: PGDATABASE
+                  value: whit_chess
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  value: whit_chess
+                - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
                       name: whit-chess-secrets
-                      key: database-url
+                      key: postgres-password
+                - name: PGCONNECT_TIMEOUT
+                  value: "10"
               volumeMounts:
                 - name: backups
                   mountPath: /backups

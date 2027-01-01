@@ -73,6 +73,42 @@ def test_register_login_and_progress(client):
     assert login(client).json()["progress"]["xp"] == 50
 
 
+def test_revision_conflict_and_explicit_retry(client):
+    assert register(client).status_code == 201
+    def save(xp):
+        return client.put("/api/progress", json={"xp": xp, "baseUpdatedAt": None})
+
+    with ThreadPoolExecutor(2) as workers:
+        replies = list(workers.map(save, [10, 20]))
+    assert sorted(r.status_code for r in replies) == [200, 409]
+    winner = next(r.json()["progress"] for r in replies if r.status_code == 200)
+    assert "baseUpdatedAt" not in winner
+    assert all(r.json()["progress"] == winner for r in replies)
+    assert client.get("/api/progress").json()["progress"] == winner
+    retry = client.put("/api/progress", json={"xp": 30, "baseUpdatedAt": winner["updatedAt"]})
+    assert retry.status_code == 200
+    assert save(40).status_code == 409
+    assert client.get("/api/me").json()["progress"]["xp"] == 30
+
+
+def test_health_and_private_errors(client, monkeypatch):
+    assert client.get("/health").json() == {"status": "ok"}
+    invalid = client.post("/auth/login", json={"username": "Test", "pin": "private-invalid-pin"})
+    assert invalid.status_code == 422
+    assert "private-invalid-pin" not in invalid.text
+    assert invalid.headers["cache-control"] == "no-store"
+    assert register(client).headers["cache-control"] == "no-store"
+    assert client.get("/api/me").headers["cache-control"] == "no-store"
+
+    async def unavailable(*args):
+        raise OSError("private connection information")
+
+    monkeypatch.setattr(asyncpg.Pool, "fetchval", unavailable)
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert "private connection" not in response.text
+
+
 def test_one_address_is_limited(client):
     register(client)
     assert [login(client, WRONG).status_code for _ in range(6)] == [401] * 5 + [429]

@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const coach = readFileSync(new URL("../coach-whit.js", import.meta.url), "utf8");
+assert.match(app, /focusedSquare/, "board focus restoration present");
+assert.match(app, /focus\(\{preventScroll:true\}\)/, "board focus restored without scrolling");
+assert.match(app, /whitCaptureStreak = 0;\s*\n  playGame = new ChessGame\(\)/, "new game resets capture streak");
+assert.match(app, /whitCaptureStreak = 0; moveStory\.splice\(-undone\)/, "undo resets capture streak and removes only undone plies");
+assert.match(app, /let undone = 1/, "undo counts plies accurately");
+assert.match(app, /whitCaptureStreak === 3/, "third capture is the sole streak trigger");
+assert.doesNotMatch(coach, /<img[^>]+src=["'](?:data:|https?:)/, "no embedded public likeness");
+
+assert.match(app, /matchGeneration \+= 1/, "new game invalidates pending AI turns");
+assert.match(app, /clearTimeout\(botTimer\)/, "AI timer can be cancelled");
+assert.match(app, /generation === matchGeneration && botThinking/, "stale AI callbacks cannot move");
+assert.match(app, /playBoardElement\.addEventListener\("keydown"/, "keyboard board navigation exists");
+assert.match(app, /announceChessStatus\(turnLabel\.textContent\)/, "game status is announced");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+assert.match(html, /chessBoardInstructions/, "keyboard instructions are available");
+assert.match(html, /chessStatusAnnouncement/, "screen reader status is available");
+assert.match(css, /prefers-reduced-motion:reduce/, "piece animation honors reduced motion");
+assert.match(coach, /setTimeout\(cancel,/, "coach reaction auto dismisses");
+assert.match(coach, /whitChessCinematicReactions/, "cinematic reaction preference persists");
+assert.match(coach, /cinematicReactionsEnabled = setting.checked/, "reaction toggle updates state");
+assert.match(app, /Math\.floor\(i \/ 2\) \+ 1/, "move log uses full move numbers");
+assert.match(app, /if \(moved\.promotion\) whitReact\("promotion"\)/, "pawn promotion triggers reaction");
+console.log("Release-hardening source regression checks passed.");
