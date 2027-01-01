@@ -2,7 +2,7 @@ name: Build Chess API
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-candidate/chess-api-*']
     paths:
       - "backend/**"
       - ".github/workflows/api-image.yml"
@@ -39,4 +39,7 @@ jobs:
           push: true
           tags: ${{ steps.release.outputs.tags }}
       - name: Record the registry digest
-        run: echo 'ghcr.io/rock824/whut-the-chess-api@${{ steps.image.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          ref="ghcr.io/rock824/whut-the-chess-api@${{ steps.image.outputs.digest }}"
+          echo "$ref" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker buildx imagetools inspect "$ref"
