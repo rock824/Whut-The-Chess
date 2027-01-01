@@ -22,6 +22,13 @@ jobs:
       # The existing tests use only Node.js built-ins; no dependencies to install.
       - name: Run JavaScript tests
         run: npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cross-check Strategy Lab with an independent rules engine
+        run: |
+          python -m pip install chess==1.11.2
+          python tests/strategy_validation.py
 
   api-tests:
     name: API tests
