@@ -84,7 +84,7 @@ export function recordResult(previous, status, grades, tier, adaptive, side = "w
   return stats;
 }
 
-function algebraic(game, move) {
+export function algebraic(game, move) {
   const target = indexToSquare(move.to);
   const origin = indexToSquare(move.from);
   const piece = move.piece.toUpperCase();

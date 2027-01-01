@@ -1,9 +1,9 @@
 import { ChessGame, PIECE_SYMBOLS, FILES, colorOf, typeOf, indexToSquare, squareToIndex, bestMove, coachMove, moveCode, START } from "./engine.js";
 import { positions } from "./positions.js";
-import { remaining, makeClock, flagResult, exportPGN, analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch } from "./match.js";
+import { remaining, makeClock, flagResult, exportPGN, analyzeTurn, recordResult, tiers, slotFor, line, notation, restoreMatch, algebraic } from "./match.js";
 import { playEffect, setLevel } from "./effects.js";
 import { dailyPuzzle, dayNumber, finishDaily, isMate, recordPractice, dueReviews } from "./practice.js";
-import { expandedStrategies } from "./strategy-data.js";
+import { strategies } from "./strategy-data.js";
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -16,110 +16,6 @@ const lessons = [
   { piece: "♕", name: "Queen Smarts", time: "4 min", lead: "The queen combines a rook and bishop's movement. She is powerful—but bringing her out too soon lets opponents chase her around.", rules: ["Move any distance in a straight or diagonal line.", "The queen is worth about nine pawns, so keep her safe.", "Team the queen with another piece for mating attacks.", "Before moving her, check whether a smaller piece can do the job."] },
   { piece: "♔", name: "King Safety", time: "4 min", lead: "The king moves slowly, but the entire game revolves around him. Checkmate ends the game, so build him a safe home early.", rules: ["Move one square in any direction, but never into check.", "Castle by moving the king two squares toward a rook.", "Keep pawns near your castled king when possible.", "In the endgame, the king becomes a strong fighting piece."] }
 ];
-
-const openings = [
-  {
-    category: "opening", name: "Italian Game", family: "OPEN GAME", level: "Friendly & attacking", moves: ["e2e4","e7e5","g1f3","b8c6","f1c4","g8f6","e1g1"],
-    plan: "Develop quickly, castle, and aim at the sensitive f7 square.", watch: "Don't launch an attack with only one piece. Bring teammates first.",
-    steps: [
-      ["A fast, flexible start", "White begins by claiming the center and opening lines for the queen and bishop."],
-      ["Claim e4", "The king pawn takes space and opens two pieces at once."],
-      ["Meet in the center", "Black answers symmetrically and challenges White's space."],
-      ["Develop with a threat", "The knight attacks e5 while moving toward the center."],
-      ["Defend and develop", "Black's knight protects e5 and joins the game."],
-      ["The Italian bishop", "The bishop points at f7—the pawn protected only by the king."],
-      ["A natural defense", "Black develops and attacks the e4 pawn."],
-      ["King tucked away", "White castles, protecting the king and activating the rook."]
-    ]
-  },
-  {
-    category: "opening", name: "Queen's Gambit", family: "QUEEN'S PAWN", level: "Space & pressure", moves: ["d2d4","d7d5","c2c4","e7e6","b1c3","g8f6"],
-    plan: "Pressure d5, build a strong center, and develop smoothly. The c-pawn is offered to pull Black away from the center.", watch: "It is called a gambit, but White can usually recover the pawn.",
-    steps: [["Challenge the center", "The Queen's Gambit uses a wing pawn to attack Black's central d5 pawn."],["Start with d4", "White controls e5 and opens the dark-squared bishop."],["Build a mirror", "Black plants a pawn on d5 and claims equal space."],["Offer the c-pawn", "White challenges d5. Taking it can pull Black's pawn away from center control."],["Decline the offer", "Black supports d5 with e6—the Queen's Gambit Declined."],["Add pressure", "The knight develops and attacks d5 again."],["Defend naturally", "Black's knight supports d5 and prepares to castle."]]
-  },
-  {
-    category: "opening", name: "Ruy Lopez", family: "OPEN GAME", level: "Classic & strategic", moves: ["e2e4","e7e5","g1f3","b8c6","f1b5","a7a6","b5a4","g8f6"],
-    plan: "Pressure the knight that guards e5, castle early, and slowly increase central pressure.", watch: "Bishop takes knight is not automatically a free pawn—the tactics matter.",
-    steps: [["The Spanish Opening", "One of chess's deepest openings starts with quick development and pressure on e5."],["Take central space", "White opens lines and claims e4."],["Answer directly", "Black establishes a foothold on e5."],["Attack the pawn", "The knight develops with tempo against e5."],["Protect e5", "The knight blocks and defends."],["Pin the defender", "The bishop questions the knight that supports e5."],["Ask the bishop", "Black gains space and makes the bishop decide."],["Keep the bishop", "The bishop stays on the useful a4–e8 diagonal."],["Develop with pressure", "Black attacks e4 and gets ready to castle."]]
-  },
-  {
-    category: "opening", name: "London System", family: "QUEEN'S PAWN", level: "Steady & simple", moves: ["d2d4","d7d5","g1f3","g8f6","c1f4","e7e6","e2e3"],
-    plan: "Build a sturdy triangle with d4, e3, and c3; develop the bishop outside the pawn chain.", watch: "A system is not autopilot—always check what your opponent threatens.",
-    steps: [["A dependable setup", "The London gives White a familiar structure against many Black defenses."],["Plant the d-pawn", "Control e5 and create room for the c1 bishop."],["Match the center", "Black claims d5."],["Knight before trouble", "White develops and supports the center."],["Black develops too", "Both sides prepare to castle."],["The London bishop", "Develop the bishop before e3 would lock it in."],["A solid shell", "Black supports the d5 pawn."],["Complete the triangle", "White supports d4 and opens the other bishop."]]
-  },
-  {
-    category: "opening", name: "Sicilian Defense", family: "BLACK DEFENSE", level: "Sharp & exciting", moves: ["e2e4","c7c5","g1f3","d7d6","d2d4","c5d4","f3d4"],
-    plan: "Black fights for d4 from the side and creates an unbalanced game with chances for both players.", watch: "Sicilian positions can become tactical quickly. Develop before grabbing pawns.",
-    steps: [["Fight from the side", "Instead of copying e5, Black uses the c-pawn to challenge d4."],["White claims e4", "The most popular first move takes central space."],["The Sicilian reply", "Black controls d4 and creates an uneven pawn structure."],["Prepare d4", "White develops a knight before opening the center."],["Support the center", "Black prepares development and controls e5."],["Break now", "White challenges with d4."],["Trade a wing pawn", "Black exchanges the c-pawn for White's central d-pawn."],["Recapture and develop", "White's knight lands in the center with active options."]]
-  },
-  {
-    category: "opening", name: "King's Indian", family: "INDIAN DEFENSE", level: "Bold counterattack", moves: ["d2d4","g8f6","c2c4","g7g6","b1c3","f8g7","e2e4","d7d6"],
-    plan: "Let White build a center, then strike it with ...e5 or ...c5 while the bishop watches the long diagonal.", watch: "Black has less space at first, so timing the pawn break is essential.",
-    steps: [["A coiled spring", "Black invites White forward, planning to counterattack the center later."],["White takes space", "The d-pawn controls e5 and c5."],["Flexible development", "Black develops without showing the central pawn plan."],["Build the center", "White adds more queenside space."],["Prepare the fianchetto", "Black will place the bishop on the long diagonal."],["Develop naturally", "White supports e4 and d5."],["The dragon bishop", "The bishop points through the center toward b2."],["The big center", "White plants pawns on d4 and e4."],["Prepare the strike", "Black supports an eventual ...e5 break."]]
-  },
-  {
-    category: "opening", name: "French Defense", family: "BLACK DEFENSE", level: "Solid counterplay", moves: ["e2e4","e7e6","d2d4","d7d5","b1c3","g8f6"],
-    plan: "Build a strong pawn chain, then challenge its base with c5 or f6.", watch: "The light-squared bishop can become trapped behind Black's e6 pawn.",
-    steps: [["A resilient defense", "Black prepares to challenge White's center with d5."],["White claims e4", "White takes central space."],["Prepare the challenge", "Black supports the coming d5 break."],["Build the center", "White creates a broad pawn duo."],["Strike immediately", "Black attacks e4 and fixes the pawn structure."],["Add support", "White develops and protects e4."],["Pressure the center", "Black's knight attacks e4 and develops naturally."]]
-  },
-  {
-    category: "opening", name: "Caro-Kann Defense", family: "BLACK DEFENSE", level: "Reliable & clear", moves: ["e2e4","c7c6","d2d4","d7d5","b1c3","d5e4","c3e4"],
-    plan: "Challenge e4 with d5 while keeping the light-squared bishop free.", watch: "Black must develop actively after the center is exchanged.",
-    steps: [["Strong and practical", "The Caro-Kann challenges White without blocking Black's bishop."],["Take space", "White claims e4."],["Support d5", "The c-pawn prepares the central challenge."],["Build a pawn duo", "White supports e4."],["Challenge now", "Black attacks the center."],["Develop", "White protects e4 with a knight."],["Clarify the center", "Black exchanges on e4."],["Centralize", "White's knight recaptures and becomes active."]]
-  },
-  {
-    category: "opening", name: "Scotch Game", family: "OPEN GAME", level: "Direct & active", moves: ["e2e4","e7e5","g1f3","b8c6","d2d4","e5d4","f3d4"],
-    plan: "Open the center early and use fast development to create activity.", watch: "An open center makes an uncastled king especially vulnerable.",
-    steps: [["Open the board", "The Scotch challenges e5 before White develops the bishop."],["Claim e4", "White begins with central space."],["Answer e5", "Black builds a classical center."],["Develop with tempo", "White attacks e5."],["Defend", "Black develops and protects the pawn."],["Break in the center", "White immediately challenges e5."],["Exchange", "Black takes the d4 pawn."],["Recapture actively", "The knight occupies the center."]]
-  },
-  {
-    category: "opening", name: "Vienna Game", family: "OPEN GAME", level: "Creative attack", moves: ["e2e4","e7e5","b1c3","g8f6","f2f4"],
-    plan: "Develop the queenside knight and prepare an f-pawn attack against the king.", watch: "Moving the f-pawn exposes the diagonal toward your own king.",
-    steps: [["A flexible attack", "The Vienna keeps several attacking plans available."],["Claim the center", "White opens lines with e4."],["Meet the center", "Black answers classically."],["A different knight", "White develops the b1 knight first."],["Pressure e4", "Black develops with an attack."],["The Vienna Gambit", "White offers the f-pawn to build a fast initiative."]]
-  },
-  {
-    category: "middlegame", name: "Knight Outpost", family: "PIECE ACTIVITY", level: "Build a permanent home", startFen: "4k3/pp6/8/3N4/8/8/PP6/4K3 w - - 0 1", moves: ["d5c7","e8d7"],
-    plan: "Place a knight where enemy pawns cannot chase it, especially near the center.", watch: "An outpost matters only when the knight has useful targets from that square.",
-    steps: [["A powerful outpost", "The knight on d5 already controls key squares."],["Fork from c7", "The knight checks the king while also attacking a8 and b5."],["Force a response", "The king must move, showing how an active knight gains time."]]
-  },
-  {
-    category: "middlegame", name: "Open-File Rook", family: "ROOK ACTIVITY", level: "Use clear highways", startFen: "6k1/8/8/8/8/8/4R3/4K3 w - - 0 1", moves: ["e2e8","g8f7"],
-    plan: "Put rooks on files without pawns, then invade the seventh or eighth rank.", watch: "An open file is useful only if the rook has an entry square.",
-    steps: [["Find the highway", "The e-file has no pawns blocking the rook."],["Invade with check", "Re8 reaches the back rank with tempo."],["Make the king react", "Black must leave the checked rank."]]
-  },
-  {
-    category: "middlegame", name: "Passed Pawn", family: "PAWN STRATEGY", level: "Create a runner", startFen: "6k1/8/8/3P4/8/8/8/6K1 w - - 0 1", moves: ["d5d6","g8f7","d6d7"],
-    plan: "Advance a passed pawn when it is safe, while using pieces to support its promotion.", watch: "Pushing too soon can make the pawn easier to blockade and capture.",
-    steps: [["No pawn can stop it", "A passed pawn has no enemy pawn ahead or on neighboring files."],["Advance", "Every safe step increases the promotion threat."],["Bring the king closer", "Black tries to approach the pawn."],["Reach the seventh", "The pawn is now one step from promotion."]]
-  },
-  {
-    category: "middlegame", name: "Create a Pin", family: "TACTICAL PRESSURE", level: "Limit a defender", startFen: "4k3/4n3/8/8/8/8/8/4R1K1 w - - 0 1", moves: ["e1e7","e8f8"],
-    plan: "Attack a piece that cannot move without exposing something more valuable behind it.", watch: "Always verify that the pinned piece truly cannot move or counterattack.",
-    steps: [["Line up the targets", "The knight stands between the rook and king."],["Capture with check", "The rook removes the pinned defender and attacks the king."],["The king retreats", "The tactic wins the defender with tempo."]]
-  },
-  {
-    category: "endgame", name: "King Opposition", family: "KING & PAWN", level: "Control the doorway", startFen: "8/4k3/8/8/4K3/8/8/8 w - - 0 1", moves: ["e4e5","e7d7"],
-    plan: "Face the enemy king with one square between you to control its route.", watch: "Whose turn it is changes whether opposition helps or hurts.",
-    steps: [["Kings become fighters", "In the endgame, the king should move toward the center."],["Take opposition", "Ke5 places the kings face-to-face with one square between."],["Yield ground", "Black must step aside because the kings can never stand adjacent."]]
-  },
-  {
-    category: "endgame", name: "The Rule of the Square", family: "PAWN RACE", level: "Calculate without counting", startFen: "8/8/8/8/P7/8/7k/K7 w - - 0 1", moves: ["a4a5","h2g3","a5a6"],
-    plan: "Imagine a square from the pawn to the promotion rank. A king outside it cannot catch the pawn without help.", watch: "Remember to account for whose turn it is and a pawn's initial two-square move.",
-    steps: [["Draw the invisible square", "The pawn's distance from promotion defines the catching zone."],["Run", "White starts the race."],["Chase", "The king heads toward the square."],["Keep going", "The pawn stays ahead and threatens promotion."]]
-  },
-  {
-    category: "endgame", name: "Queen Ladder Mate", family: "BASIC CHECKMATE", level: "Shrink the box", startFen: "7k/8/8/8/8/8/4Q3/6K1 w - - 0 1", moves: ["e2e8","h8g7","e8e7"],
-    plan: "Use the queen to make the king's available box smaller, then bring your king closer.", watch: "Leave the enemy king at least one legal square until your king is ready, or you may stalemate.",
-    steps: [["Build a wall", "The queen can cut off an entire rank or file."],["Shrink the box", "Qe8 confines the king near the corner."],["The king steps away", "Black uses one of its remaining squares."],["Follow carefully", "The queen maintains the barrier without giving stalemate."]]
-  },
-  {
-    category: "endgame", name: "Promote the Pawn", family: "PAWN ENDGAME", level: "Finish the race", startFen: "7k/P7/8/8/8/8/8/7K w - - 0 1", moves: ["a7a8"],
-    plan: "Escort a passed pawn to the final rank and promote—usually to a queen.", watch: "Sometimes promoting to a rook or knight avoids stalemate or creates a tactic.",
-    steps: [["One step away", "A pawn reaching the farthest rank must become another piece."],["Promotion", "The pawn becomes a queen and the winning plan becomes much easier."]]
-  }
-];
-
-openings.push(...expandedStrategies);
 
 const puzzles = [
   { name: "Back-rank Beam", difficulty: 1, minLevel: 1, fen: "7k/6pp/8/8/8/8/6PP/5RK1 w - - 0 1", prompt: "White to move: find checkmate in one.", answer: "f1f8", hint: "The rook wants the eighth rank. Black's own pawns trap the king." },
@@ -406,7 +302,7 @@ function awardXP(amount, reason = "Nice work!") {
     credit.textContent = "+" + amount + " XP";
     clearTimeout(awardXP.timer);
     awardXP.timer = setTimeout(() => { credit.textContent = ""; }, 1500);
-  } else showToast(`+${amount} XP · ${reason}`);
+  } else if (reason) showToast(`+${amount} XP · ${reason}`);
 }
 
 function updateProgressUI() {
@@ -1699,36 +1595,104 @@ $("#completeLesson").addEventListener("click", () => {
 });
 
 // Strategy lab
+const openings = strategies;
 let activeStrategyCategory = "opening", activeOpening = 0, openingStep = 0, openingGame = new ChessGame();
 function newStrategyGame(strategy = openings[activeOpening]) { return new ChessGame(strategy.startFen || START); }
-function selectOpening(index) { activeOpening = index; openingStep = 0; openingGame = newStrategyGame(); renderOpenings(); }
+const variation = $("#openingVariation");
+const played = [];
+function activeLine() {
+  const lesson = openings[activeOpening];
+  return lesson.variations?.[variation.selectedIndex] ?? lesson;
+}
+function resetOpening() {
+  openingStep = 0;
+  played.length = 0;
+  openingGame = newStrategyGame();
+  renderOpenings();
+}
+function selectOpening(index) {
+  activeOpening = index;
+  const lines = openings[index].variations || [];
+  variation.replaceChildren(...lines.map(v => new Option(v.label)));
+  $("#linePicker").hidden = !lines.length;
+  resetOpening();
+}
 function renderOpenings() {
   const opening = openings[activeOpening];
   const filtered = openings.map((item, index) => ({ item, index })).filter(({ item }) => item.category === activeStrategyCategory);
   const categoryNames = { opening: "Openings", middlegame: "Middlegames", endgame: "Endgames" };
   $$('[data-strategy]').forEach(button => {
     const count = openings.filter(item => item.category === button.dataset.strategy).length;
+    button.setAttribute("aria-pressed", String(activeStrategyCategory === button.dataset.strategy));
     button.textContent = `${categoryNames[button.dataset.strategy]} (${count})`;
   });
-  $("#openingMenu").innerHTML = filtered.map(({ item, index }) => `<button class="opening-choice ${index === activeOpening ? "active" : ""}" data-opening="${index}"><strong>${item.name}</strong><small>${item.level}</small></button>`).join("");
-  $$('[data-opening]').forEach(button => button.addEventListener("click", () => selectOpening(Number(button.dataset.opening))));
+  const menu = $("#openingMenu");
+  if (menu.dataset.category !== activeStrategyCategory) {
+    menu.dataset.category = activeStrategyCategory;
+    menu.innerHTML = filtered.map(({ item, index }) => `<button class="opening-choice" data-opening="${index}"><strong>${item.name}</strong><small>${item.level}</small></button>`).join("");
+    $$('[data-opening]').forEach(button => button.addEventListener("click", () => selectOpening(Number(button.dataset.opening))));
+  }
+  $$('[data-opening]').forEach(button => {
+    const selected = Number(button.dataset.opening) === activeOpening;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
   renderBoard($("#openingBoard"), openingGame.board, { lastMove: openingGame.lastMove });
   $("#openingFamily").textContent = opening.family; $("#openingName").textContent = opening.name;
-  $("#openingCounter").textContent = openingStep ? `Move ${openingStep} / ${opening.moves.length}` : "Start";
-  const note = opening.steps[openingStep] || opening.steps.at(-1); $("#openingMoveTitle").textContent = note[0]; $("#openingExplanation").textContent = note[1]; $("#openingPlan").textContent = opening.plan; $("#openingWatch").textContent = opening.watch;
-  $("#openingPrev").disabled = openingStep === 0; $("#openingNext").disabled = openingStep === opening.moves.length;
-  $("#openingNext").textContent = openingStep === opening.moves.length - 1 ? "Finish lesson →" : "Next move →";
+  const current = activeLine(), length = current.moves.length, done = openingStep === length;
+  $("#openingCounter").textContent = openingStep ? `Step ${openingStep} / ${length}` : "Start";
+  $("#lineStatus").textContent = done ? "LINE COMPLETE" : openingStep ? "WHY THIS MOVE?" : "START HERE";
+  $("#lineCredit").textContent = "";
+  const last = openingGame.lastMove;
+  const heading = opening.steps?.[openingStep]?.[0] ?? (openingStep ? played.at(-1).label : current.label);
+  const explanation = opening.steps?.[openingStep]?.[1] ?? (openingStep
+    ? current.notes[openingStep-1] : "Follow this line, then choose the other variation to compare the plans.");
+  $("#openingMoveTitle").textContent = heading;
+  $("#openingRoute").hidden = !last || !opening.variations;
+  $("#openingRoute").textContent = last
+    ? `${colorOf(last.piece) === "w" ? "White" : "Black"} ${pieceName(last.piece)} · ${indexToSquare(last.from)} ${last.captured ? "captures on" : "to"} ${indexToSquare(last.to)}` : "";
+  $("#openingExplanation").textContent = explanation;
+  $("#openingPlan").textContent = opening.plan;
+  $("#openingWatch").textContent = opening.watch ?? (done ? current.takeaway : opening.question);
+  $("#lineMoves").hidden = !played.length;
+  $("#lineMoves").textContent = played.map((entry,i)=>i%2 ? entry.san : entry.label).join(" ");
+  $("#openingPrev").disabled = openingStep === 0;
+  $("#openingNext").disabled = done;
+  $("#openingNext").textContent = done ? "Line complete ✓" : openingStep === length-1 ? "Finish line →" : "Next move →";
 }
 
 $("#openingNext").addEventListener("click", () => {
-  const opening = openings[activeOpening]; if (openingStep >= opening.moves.length) return;
-  const code = opening.moves[openingStep]; openingGame.move(code.slice(0,2), code.slice(2,4)); openingStep += 1; sound("move"); renderOpenings();
-  if (openingStep === opening.moves.length) {
-    const key = 100 + activeOpening; if (!state.lessons.includes(key)) { state.lessons.push(key); awardXP(25, `${opening.name} explored`); celebrate(); }
+  const opening = openings[activeOpening], current = activeLine();
+  if (openingStep >= current.moves.length) return;
+  const code = current.moves[openingStep];
+  const move = openingGame.moves().find(m => moveCode(m) === code);
+  if (!move) return;
+  const number = openingGame.fullmove + (openingGame.turn === "w" ? "." : "...");
+  const notationText = opening.variations && algebraic(openingGame,move);
+  if (!openingGame.move(move.from,move.to)) return;
+  if (notationText) {
+    const san = notationText + (openingGame.inCheck() ? (openingGame.moves().length ? "+" : "#") : "");
+    played.push({san, label:number+" "+san});
+  }
+  openingStep += 1; sound("move"); renderOpenings();
+  if (openingStep === current.moves.length) {
+    const key = 100 + activeOpening;
+    if (!state.lessons.includes(key)) {
+      state.lessons.push(key);
+      awardXP(25, null);
+      $("#lineCredit").textContent = "+25 XP · " + opening.name + " explored";
+      celebrate();
+    }
   }
 });
-$("#openingPrev").addEventListener("click", () => { if (!openingStep) return; openingStep -= 1; openingGame = newStrategyGame(); for (let i = 0; i < openingStep; i += 1) { const code = openings[activeOpening].moves[i]; openingGame.move(code.slice(0,2), code.slice(2,4)); } renderOpenings(); });
-$("#openingReset").addEventListener("click", () => selectOpening(activeOpening));
+$("#openingPrev").addEventListener("click", () => {
+  if (!openingGame.undo()) return;
+  openingStep -= 1;
+  played.pop();
+  renderOpenings();
+});
+$("#openingReset").addEventListener("click", resetOpening);
+variation.addEventListener("change", resetOpening);
 $$('[data-strategy]').forEach(button => button.addEventListener("click", () => {
   activeStrategyCategory = button.dataset.strategy;
   $$('[data-strategy]').forEach(item => item.classList.toggle("active", item === button));
@@ -2027,7 +1991,7 @@ $("#nextChallenge").addEventListener("click", () => {
 });
 
 async function startApp() {
-  loadPreferences(); loadProgress(); updateSoundButton(); openMatch(); renderLessons(); renderOpenings(); renderChallenge();
+  loadPreferences(); loadProgress(); updateSoundButton(); openMatch(); renderLessons(); selectOpening(0); renderChallenge();
   if (fromDisk) {
     $("#profileButton").disabled = true;
     $("#profileButton").title = "Local play only. Account sync requires the hosted game.";

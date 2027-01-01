@@ -33,6 +33,28 @@ async function directLaunch(browser, path = resolve(process.env.CHESS_ROOT || ".
   assert.equal(await page.locator("#moveLog .move-number").count(),2);
   await page.click("#undoButton");
   assert.equal(await page.locator("#moveLog .move-number").count(),0);
+  await page.click('.nav-tab[data-view-target="openings"]');
+  await page.click('[data-opening="1"]');
+  const advance = steps => page.evaluate(n=>{
+    for(let i=0;i<n;i++) document.querySelector("#openingNext").click();
+  },steps);
+  await advance(7);
+  assert.equal(await page.innerText("#openingMoveTitle"),"4. Bg5");
+  assert.match(await page.innerText("#openingRoute"),/bishop · c1 to g5/);
+  await page.click("#openingNext");
+  assert.equal(await page.innerText("#openingMoveTitle"),"4... Be7");
+  await page.click("#openingPrev");
+  assert.equal(await page.innerText("#openingMoveTitle"),"4. Bg5");
+  await advance(5);
+  assert.equal(await page.innerText("#lineMoves"),"1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7");
+  await page.selectOption("#openingVariation",{index:1});
+  assert.ok(await page.isDisabled("#openingPrev"));
+  await advance(9);
+  assert.equal(await page.innerText("#openingMoveTitle"),"5. Bxc4");
+  assert.match(await page.innerText("#openingRoute"),/bishop · f1 captures on c4/);
+  await page.click("#openingReset");
+  assert.equal(await page.locator("#openingVariation").evaluate(el=>el.selectedIndex),1);
+  assert.ok(await page.isHidden("#lineMoves"));
   assert.deepEqual(network,[]);
   assert.deepEqual(errors,[]);
   await page.close();
@@ -297,20 +319,39 @@ try {
       const indices = [...document.querySelectorAll("[data-opening]")].map(el => el.dataset.opening);
       for (const index of indices) {
         document.querySelector('[data-opening="' + index + '"]').click();
-        lines++;
-        let step = 0;
-        while (!next.disabled) {
-          const before = board();
+        const picker=document.querySelector("#openingVariation");
+        const variants=tab.dataset.strategy==="opening" ? 2 : 0;
+        if(picker.options.length!==variants || document.querySelector("#linePicker").hidden !== (variants===0))
+          throw new Error("Wrong variation picker for "+index);
+        const initial=board();
+        let awarded;
+        for(let v=0; v<Math.max(1,variants); v++) {
+          if(v) { picker.selectedIndex=v; picker.dispatchEvent(new Event("change")); }
+          if(board()!==initial) throw new Error("Variation did not reset the board");
+          lines++;
+          let step = 0;
+          while (!next.disabled) {
+            const before = board();
+            next.click();
+            if (++step > 80 || board() === before || !document.querySelector("#openingExplanation").textContent)
+              throw new Error(document.querySelector("#openingName").textContent + " stalled at " + step);
+            moves++;
+          }
+          const xp=JSON.parse(localStorage.getItem("whutTheChessProgress")).xp;
+          if(v && xp!==awarded) throw new Error("Duplicate credit for "+index);
+          awarded=xp;
+          const final=board();
+          document.querySelector("#openingPrev").click();
+          if(next.disabled || board()===final) throw new Error("Cannot step back");
           next.click();
-          if (++step > 80 || board() === before)
-            throw new Error(document.querySelector("#openingName").textContent + " stalled at " + step);
-          moves++;
+          if(board()!==final || JSON.parse(localStorage.getItem("whutTheChessProgress")).xp!==xp)
+            throw new Error("Replay changed position or XP");
         }
       }
     }
     return {lines,moves};
   });
-  assert.equal(strategies.lines,44);
+  assert.deepEqual(strategies,{lines:62,moves:498});
   console.log("Strategy Lab",strategies);
   // Keep this test independent of the runner's time zone and the live calendar.
   await page.evaluate(() => { sessionStorage.testDay = "21000"; });

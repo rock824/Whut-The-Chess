@@ -41,6 +41,19 @@ try {
         if(geometry.width>width+2 || (b&&(b[0]<-1 || b[1]>width+1 || Math.abs(b[2]-b[3])>1)))
           failures.push({theme,width,view,geometry});
         if(width===320 || width===1440)await scan(theme+"-"+width+"-"+view);
+        if(view==="openings" && (width===320 || width===1440)) {
+          await page.click('[data-opening="1"]');
+          for(const [index,count,label] of [[0,7,"pin"],[1,12,"recovery"]]) {
+            await page.selectOption("#openingVariation",{index});
+            await page.evaluate(n=>{
+              for(let i=0;i<n;i++) document.querySelector("#openingNext").click();
+            },count);
+            if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))
+              failures.push({theme,width,view,label});
+            await scan(theme+"-"+width+"-gambit-"+label);
+          }
+          await page.click('[data-opening="0"]');
+        }
       }
     }
   }

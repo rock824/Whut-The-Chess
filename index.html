@@ -322,7 +322,7 @@
 
     <section class="view" id="view-openings" aria-labelledby="openingsTitle">
       <div class="section-intro compact">
-        <div><span class="eyebrow mint">STRATEGY LAB</span><h1 id="openingsTitle">Learn the plan—not just the moves.</h1><p>Explore openings, middlegames, and endgames through guided positions.</p></div>
+        <div><span class="eyebrow mint">STRATEGY LAB</span><h1 id="openingsTitle">Learn the plan behind each move.</h1><p>Compare opening variations and explore guided middlegames and endgames.</p></div>
       </div>
       <div class="strategy-tabs" id="strategyTabs" aria-label="Strategy categories">
         <button class="active" data-strategy="opening">Openings</button>
@@ -333,15 +333,21 @@
         <div class="opening-menu" id="openingMenu"></div>
         <div class="opening-board-card">
           <div class="opening-heading"><div><span id="openingFamily">OPEN GAME</span><h2 id="openingName">Italian Game</h2></div><span class="move-counter" id="openingCounter">Start</span></div>
+          <label id="linePicker">Variation <select id="openingVariation"></select></label>
           <div class="board opening-board" id="openingBoard" role="grid" aria-label="Opening lesson board"></div>
-          <div class="opening-controls"><button class="action" id="openingPrev">← Back</button><button class="action primary" id="openingNext">Next move →</button><button class="action icon-only" id="openingReset" title="Restart opening">↻</button></div>
+          <div class="opening-controls"><button class="action" id="openingPrev">← Back</button><button class="action primary" id="openingNext">Next move →</button><button class="action icon-only" id="openingReset" aria-label="Restart this line" title="Restart this line">↻</button></div>
+          <p id="lineMoves"></p>
+          <div id="lineCredit" role="status"></div>
         </div>
         <aside class="opening-notes">
-          <span class="eyebrow">WHY THIS MOVE?</span>
-          <h2 id="openingMoveTitle">A fast start</h2>
-          <p id="openingExplanation"></p>
+          <div aria-live="polite" aria-atomic="true">
+            <span class="eyebrow" id="lineStatus">WHY THIS MOVE?</span>
+            <h2 id="openingMoveTitle">A fast start</h2>
+            <strong id="openingRoute" hidden></strong>
+            <p id="openingExplanation"></p>
+          </div>
           <div class="plan-box"><span>THE BIG PLAN</span><p id="openingPlan"></p></div>
-          <div class="watch-box"><span>👀</span><p id="openingWatch"></p></div>
+          <div class="watch-box"><span aria-hidden="true">👀</span><p id="openingWatch"></p></div>
         </aside>
       </div>
     </section>
