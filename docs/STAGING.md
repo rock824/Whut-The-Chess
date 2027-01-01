@@ -6,7 +6,7 @@ Production remains on hold. These tools prepare an isolated rehearsal. Nothing i
 
 Run `python tests/staging.py` and `node tests/preview.mjs` with Chrome, Playwright and OpenSSL installed. The preview test uses a disposable certificate, a simulated API and local ports 18443 and 18880. The separate account CI test runs the real API container and PostgreSQL with a private inbox. Neither test validates the cluster.
 
-Use only the reviewed version of Build Chess API on the draft branch for a manual release candidate build. Check that its manual path tags only rc-COMMIT. The older workflow on main can publish latest. Capture the registry manifest digest from the job summary and verify it corresponds to the reviewed source. Obtain the approved postgres:17-alpine manifest digest from the registry too. A Docker image ID or ZIP checksum cannot substitute for a registry digest.
+Build the reviewed API before promotion using a push to a release-candidate/chess-api-* branch or a manual Build Chess API run on the reviewed revision. Candidate tags use rc-COMMIT. The older workflow on main can publish latest. Capture the registry manifest digest from the job summary and verify it corresponds to the reviewed source. Obtain the approved postgres:17-alpine manifest digest from the registry too. A Docker image ID or ZIP checksum cannot substitute for a registry digest. Merging the pinned revision does not rebuild the tested image.
 
 ## Private cluster session
 

@@ -1,6 +1,6 @@
 # Whit the Chess release and rollback checklist
 
-**Hold production until sign-off.** This checklist covers the existing chess site. Arcade migration is independent. A merge to main can trigger Pages, automated Argo CD reconciliation of k8s/base and the API image workflow. Do not use a merge to test these integrations.
+**Hold production until sign-off.** This checklist covers the existing chess site. Arcade migration is independent. A merge to main can trigger Pages and automated Argo CD reconciliation of k8s/base. The Deployment references an already built image by digest. Do not use a merge to test these integrations.
 
 ## Release evidence
 
@@ -14,7 +14,7 @@ Use the [private rehearsal guide](STAGING.md) for the separate namespace, previe
 
 ## Operations
 
-- Record current frontend archive, API image digest, manifests, database backup time and rollback owner. The current manifest tracks latest. Before rollout, pin a verified compatible digest in the deployment source and review its diff. Capture the running digest for each replica. A restart or rollback to the same moving tag does not guarantee the prior executable.
+- Record current frontend archive, API image digest, manifests, database backup time and rollback owner. Capture the running digest for each replica and update the rollback reference in tests/release-image.sh for each release. CI pulls both images, compares the candidate source with the checkout and exercises the pinned image with test accounts. Check the running platform manifest against the approved image index after rollout.
 - The optional backup manifest is outside the Argo CD base. Verify a recent successful job, restricted storage, retention and a separate protected copy. Monitor missed schedules, failed jobs and age over 26 hours. Never put a real backup or configured private NFS manifest in Git or CI artifacts.
 - Restore a trusted recent archive into a new isolated database using pg_restore with --exit-on-error --single-transaction --no-owner --no-acl. Verify tables, constraints, row counts, test login and saved progress with a controlled account. Record restore duration and recovery point. Do not overwrite production. The CI drill verifies the script and synthetic records only.
 - Before approving traffic, measure expected peak concurrency in staging, confirm resource headroom, test alerts and establish latency and error thresholds. Monitor HTTPS and /health from outside the cluster, replica availability, PostgreSQL storage, response times, 5xx and sync failures. Keep tokens, PINs, invitation codes, emails, request bodies and recovery links out of alerts.

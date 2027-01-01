@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/rock824/whut-the-chess-api:latest
+          image: ghcr.io/rock824/whut-the-chess-api@sha256:e2ec2c6a0c512b20d90d76f5e0c640e40659349c2b4375f1a94b074147bfe1f7
           imagePullPolicy: Always
           ports:
             - name: http

@@ -80,10 +80,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Test private Arcade preview and offline scope
         run: node tests/preview.mjs
-      - name: Build a disposable API image and install the test inbox
+      - name: Pull the pinned API and verify its contents and rollback availability
+        run: bash tests/release-image.sh
+      - name: Install the test inbox
         run: |
           pip install aiosmtpd==1.4.6
-          docker build -t chess-api:rehearsal backend
-          docker image inspect chess-api:rehearsal --format '{{.Id}}'
       - name: Rehearse account sync and email recovery with Chrome and the containerized API
         run: node tests/account-e2e.mjs

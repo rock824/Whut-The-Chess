@@ -2,10 +2,7 @@ name: Build Chess API
 
 on:
   push:
-    branches: [main, 'release-candidate/chess-api-*']
-    paths:
-      - "backend/**"
-      - ".github/workflows/api-image.yml"
+    branches: ['release-candidate/chess-api-*']
   workflow_dispatch:
 
 permissions:
@@ -23,21 +20,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Select release tags
-        id: release
-        run: |
-          image=ghcr.io/rock824/whut-the-chess-api
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
-            echo "tags=$image:latest,$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          else
-            echo "tags=$image:rc-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          fi
       - uses: docker/build-push-action@v6
         id: image
         with:
           context: ./backend
           push: true
-          tags: ${{ steps.release.outputs.tags }}
+          tags: ghcr.io/rock824/whut-the-chess-api:rc-${{ github.sha }}
       - name: Record the registry digest
         run: |
           ref="ghcr.io/rock824/whut-the-chess-api@${{ steps.image.outputs.digest }}"
